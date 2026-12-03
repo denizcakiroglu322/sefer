@@ -1,0 +1,963 @@
+{
+ "capturedFrom": "commit 32b4ce6 (original code), fetch disabled => weather unavailable",
+ "cases": [
+  {
+   "name": "readme-shortest",
+   "path": "/day",
+   "request": {
+    "stops": [
+     "Kadikoy",
+     "Besiktas",
+     "Levent",
+     "Maslak",
+     "Kadikoy"
+    ],
+    "dwell": {
+     "Besiktas": 45,
+     "Levent": 30,
+     "Maslak": 60
+    },
+    "window": {
+     "start": "12:00",
+     "end": "18:00"
+    }
+   },
+   "response": {
+    "mode": "shortest",
+    "order": [
+     "Kadikoy",
+     "Maslak",
+     "Levent",
+     "Besiktas",
+     "Kadikoy"
+    ],
+    "recommendedDeparture": "12:00",
+    "arrival": "15:06",
+    "savedByOrdering": 1.5,
+    "legs": [
+     {
+      "from": "Kadikoy",
+      "to": "Maslak",
+      "depart": "12:00",
+      "arrive": "12:24",
+      "durationMin": 23.9,
+      "distanceKm": 18.1,
+      "crossing": {
+       "id": "15temmuz",
+       "name": "15 Temmuz Sehitler Koprusu",
+       "direction": "A2E"
+      },
+      "tollTRY": 59,
+      "transit": {
+       "feasible": true,
+       "totalMin": 69.3,
+       "fareTRY": 65.27,
+       "departBoard": "12:15",
+       "summary": "Marmaray→M2 (aktarma: Yenikapı)"
+      }
+     },
+     {
+      "from": "Maslak",
+      "to": "Levent",
+      "depart": "13:24",
+      "arrive": "13:30",
+      "durationMin": 6,
+      "distanceKm": 4.5,
+      "crossing": null,
+      "tollTRY": 0,
+      "transit": {
+       "feasible": true,
+       "totalMin": 24.6,
+       "fareTRY": 42,
+       "departBoard": "13:36",
+       "summary": "M2 (Atatürk Oto Sanayi→Levent)"
+      }
+     },
+     {
+      "from": "Levent",
+      "to": "Besiktas",
+      "depart": "14:00",
+      "arrive": "14:08",
+      "durationMin": 8.1,
+      "distanceKm": 5.9,
+      "crossing": null,
+      "tollTRY": 0,
+      "transit": {
+       "feasible": false,
+       "note": "bu çift için uygun hat/vapur yok (en yakın duraklar yürüme mesafesinde değil)"
+      }
+     },
+     {
+      "from": "Besiktas",
+      "to": "Kadikoy",
+      "depart": "14:53",
+      "arrive": "15:06",
+      "durationMin": 12.6,
+      "distanceKm": 8,
+      "crossing": {
+       "id": "15temmuz",
+       "name": "15 Temmuz Sehitler Koprusu",
+       "direction": "E2A"
+      },
+      "tollTRY": 0,
+      "transit": {
+       "feasible": true,
+       "totalMin": 47,
+       "fareTRY": 42,
+       "departBoard": "15:20",
+       "summary": "Vapur (Beşiktaş→Kadıköy)"
+      }
+     }
+    ],
+    "totals": {
+     "drivingMin": 50.6,
+     "dwellMin": 135,
+     "doorToDoorMin": 185.6,
+     "distanceKm": 36.5,
+     "fuelTRY": 181,
+     "tollTRY": 59,
+     "totalTRY": 240
+    },
+    "modes": {
+     "car": {
+      "doorToDoorMin": 185.6,
+      "drivingMin": 50.6,
+      "fuelTRY": 181,
+      "tollTRY": 59,
+      "parkingTRY": 150,
+      "totalTRY": 390
+     },
+     "transit": {
+      "doorToDoorMin": 275.9,
+      "rideMin": 74,
+      "waitMin": 40.5,
+      "walkMin": 26.4,
+      "fareTRY": 131.29,
+      "feasibleLegs": 3,
+      "totalLegs": 4,
+      "totalTRY": 131.29,
+      "feasible": false,
+      "note": "Levent→Besiktas: bu çift için uygun hat/vapur yok (en yakın duraklar yürüme mesafesinde değil)"
+     }
+    }
+   }
+  },
+  {
+   "name": "readme-deadline",
+   "path": "/day",
+   "request": {
+    "stops": [
+     "Kadikoy",
+     "Besiktas",
+     "Levent",
+     "Maslak",
+     "Kadikoy"
+    ],
+    "dwell": {
+     "Besiktas": 45,
+     "Levent": 30,
+     "Maslak": 60
+    },
+    "window": {
+     "start": "12:00",
+     "end": "18:00"
+    },
+    "mode": "deadline",
+    "arriveBy": "17:30"
+   },
+   "response": {
+    "mode": "deadline",
+    "order": [
+     "Kadikoy",
+     "Maslak",
+     "Levent",
+     "Besiktas",
+     "Kadikoy"
+    ],
+    "recommendedDeparture": "14:05",
+    "arrival": "17:28",
+    "savedByOrdering": 8.7,
+    "legs": [
+     {
+      "from": "Kadikoy",
+      "to": "Maslak",
+      "depart": "14:05",
+      "arrive": "14:30",
+      "durationMin": 25.4,
+      "distanceKm": 18.1,
+      "crossing": {
+       "id": "15temmuz",
+       "name": "15 Temmuz Sehitler Koprusu",
+       "direction": "A2E"
+      },
+      "tollTRY": 59,
+      "transit": {
+       "feasible": true,
+       "totalMin": 80.3,
+       "fareTRY": 65.27,
+       "departBoard": "14:30",
+       "summary": "Marmaray→M2 (aktarma: Yenikapı)"
+      }
+     },
+     {
+      "from": "Maslak",
+      "to": "Levent",
+      "depart": "15:30",
+      "arrive": "15:38",
+      "durationMin": 8,
+      "distanceKm": 4.5,
+      "crossing": null,
+      "tollTRY": 0,
+      "transit": {
+       "feasible": true,
+       "totalMin": 18.1,
+       "fareTRY": 42,
+       "departBoard": "15:36",
+       "summary": "M2 (Atatürk Oto Sanayi→Levent)"
+      }
+     },
+     {
+      "from": "Levent",
+      "to": "Besiktas",
+      "depart": "16:08",
+      "arrive": "16:21",
+      "durationMin": 12.7,
+      "distanceKm": 5.9,
+      "crossing": null,
+      "tollTRY": 0,
+      "transit": {
+       "feasible": false,
+       "note": "bu çift için uygun hat/vapur yok (en yakın duraklar yürüme mesafesinde değil)"
+      }
+     },
+     {
+      "from": "Besiktas",
+      "to": "Kadikoy",
+      "depart": "17:06",
+      "arrive": "17:28",
+      "durationMin": 22,
+      "distanceKm": 8,
+      "crossing": {
+       "id": "15temmuz",
+       "name": "15 Temmuz Sehitler Koprusu",
+       "direction": "E2A"
+      },
+      "tollTRY": 0,
+      "transit": {
+       "feasible": true,
+       "totalMin": 38.9,
+       "fareTRY": 42,
+       "departBoard": "17:25",
+       "summary": "Vapur (Beşiktaş→Kadıköy)"
+      }
+     }
+    ],
+    "totals": {
+     "drivingMin": 68.1,
+     "dwellMin": 135,
+     "doorToDoorMin": 203.1,
+     "distanceKm": 36.5,
+     "fuelTRY": 181,
+     "tollTRY": 59,
+     "totalTRY": 240
+    },
+    "modes": {
+     "car": {
+      "doorToDoorMin": 203.1,
+      "drivingMin": 68.1,
+      "fuelTRY": 181,
+      "tollTRY": 59,
+      "parkingTRY": 150,
+      "totalTRY": 390
+     },
+     "transit": {
+      "doorToDoorMin": 272.3,
+      "rideMin": 74,
+      "waitMin": 36.9,
+      "walkMin": 26.4,
+      "fareTRY": 131.29,
+      "feasibleLegs": 3,
+      "totalLegs": 4,
+      "totalTRY": 131.29,
+      "feasible": false,
+      "note": "Levent→Besiktas: bu çift için uygun hat/vapur yok (en yakın duraklar yürüme mesafesinde değil)"
+     }
+    },
+    "transitDeadline": {
+     "feasible": false,
+     "note": "Levent→Besiktas: bu çift için uygun hat/vapur yok (en yakın duraklar yürüme mesafesinde değil)"
+    }
+   }
+  },
+  {
+   "name": "deadline-infeasible",
+   "path": "/day",
+   "request": {
+    "stops": [
+     "Kadikoy",
+     "Besiktas",
+     "Levent",
+     "Maslak",
+     "Kadikoy"
+    ],
+    "dwell": {
+     "Besiktas": 45,
+     "Levent": 30,
+     "Maslak": 60
+    },
+    "window": {
+     "start": "12:00",
+     "end": "18:00"
+    },
+    "mode": "deadline",
+    "arriveBy": "12:30"
+   },
+   "response": {
+    "mode": "deadline",
+    "feasible": false,
+    "order": [
+     "Kadikoy",
+     "Maslak",
+     "Levent",
+     "Besiktas",
+     "Kadikoy"
+    ],
+    "note": "Bu pencerede 12:30 deadline'ina yetisen kalkis yok."
+   }
+  },
+  {
+   "name": "morning-fixed-order",
+   "path": "/day",
+   "request": {
+    "stops": [
+     "Tuzla",
+     "Uskudar",
+     "Taksim",
+     "Bakirkoy"
+    ],
+    "dwell": {
+     "Uskudar": 20,
+     "Taksim": 30
+    },
+    "window": {
+     "start": "07:00",
+     "end": "10:00"
+    },
+    "optimizeOrder": false
+   },
+   "response": {
+    "mode": "shortest",
+    "order": [
+     "Tuzla",
+     "Uskudar",
+     "Taksim",
+     "Bakirkoy"
+    ],
+    "recommendedDeparture": "10:00",
+    "arrival": "12:31",
+    "savedByOrdering": 0,
+    "legs": [
+     {
+      "from": "Tuzla",
+      "to": "Uskudar",
+      "depart": "10:00",
+      "arrive": "11:16",
+      "durationMin": 76.4,
+      "distanceKm": 45.3,
+      "crossing": null,
+      "tollTRY": 0,
+      "transit": {
+       "feasible": false,
+       "note": "bu çift için uygun hat/vapur yok (en yakın duraklar yürüme mesafesinde değil)"
+      }
+     },
+     {
+      "from": "Uskudar",
+      "to": "Taksim",
+      "depart": "11:36",
+      "arrive": "11:42",
+      "durationMin": 5.1,
+      "distanceKm": 3.8,
+      "crossing": {
+       "id": "15temmuz",
+       "name": "15 Temmuz Sehitler Koprusu",
+       "direction": "A2E"
+      },
+      "tollTRY": 59,
+      "transit": {
+       "feasible": true,
+       "totalMin": 34.1,
+       "fareTRY": 65.27,
+       "departBoard": "11:45",
+       "summary": "Marmaray→M2 (aktarma: Yenikapı)"
+      }
+     },
+     {
+      "from": "Taksim",
+      "to": "Bakirkoy",
+      "depart": "12:12",
+      "arrive": "12:31",
+      "durationMin": 19.5,
+      "distanceKm": 14.7,
+      "crossing": null,
+      "tollTRY": 0,
+      "transit": {
+       "feasible": false,
+       "note": "bu çift için uygun hat/vapur yok (en yakın duraklar yürüme mesafesinde değil)"
+      }
+     }
+    ],
+    "totals": {
+     "drivingMin": 101,
+     "dwellMin": 50,
+     "doorToDoorMin": 151,
+     "distanceKm": 63.8,
+     "fuelTRY": 316,
+     "tollTRY": 59,
+     "totalTRY": 375
+    },
+    "modes": {
+     "car": {
+      "doorToDoorMin": 151,
+      "drivingMin": 101,
+      "fuelTRY": 316,
+      "tollTRY": 59,
+      "parkingTRY": 150,
+      "totalTRY": 525
+     },
+     "transit": {
+      "doorToDoorMin": 84.1,
+      "rideMin": 16,
+      "waitMin": 12.3,
+      "walkMin": 5.8,
+      "fareTRY": 65.27,
+      "feasibleLegs": 1,
+      "totalLegs": 3,
+      "totalTRY": 65.27,
+      "feasible": false,
+      "note": "Tuzla→Uskudar: bu çift için uygun hat/vapur yok (en yakın duraklar yürüme mesafesinde değil)"
+     }
+    }
+   }
+  },
+  {
+   "name": "evening-e2a",
+   "path": "/day",
+   "request": {
+    "stops": [
+     "Bakirkoy",
+     "Kadikoy",
+     "Atasehir"
+    ],
+    "window": {
+     "start": "16:00",
+     "end": "20:00"
+    }
+   },
+   "response": {
+    "mode": "shortest",
+    "order": [
+     "Bakirkoy",
+     "Kadikoy",
+     "Atasehir"
+    ],
+    "recommendedDeparture": "20:00",
+    "arrival": "20:52",
+    "savedByOrdering": 0,
+    "legs": [
+     {
+      "from": "Bakirkoy",
+      "to": "Kadikoy",
+      "depart": "20:00",
+      "arrive": "20:32",
+      "durationMin": 32.4,
+      "distanceKm": 16.7,
+      "crossing": {
+       "id": "15temmuz",
+       "name": "15 Temmuz Sehitler Koprusu",
+       "direction": "E2A"
+      },
+      "tollTRY": 0,
+      "transit": {
+       "feasible": false,
+       "note": "bu çift için uygun hat/vapur yok (en yakın duraklar yürüme mesafesinde değil)"
+      }
+     },
+     {
+      "from": "Kadikoy",
+      "to": "Atasehir",
+      "depart": "20:32",
+      "arrive": "20:52",
+      "durationMin": 19.3,
+      "distanceKm": 11.3,
+      "crossing": null,
+      "tollTRY": 0,
+      "transit": {
+       "feasible": false,
+       "note": "bu çift için uygun hat/vapur yok (en yakın duraklar yürüme mesafesinde değil)"
+      }
+     }
+    ],
+    "totals": {
+     "drivingMin": 51.7,
+     "dwellMin": 0,
+     "doorToDoorMin": 51.7,
+     "distanceKm": 28,
+     "fuelTRY": 139,
+     "tollTRY": 0,
+     "totalTRY": 139
+    },
+    "modes": {
+     "car": {
+      "doorToDoorMin": 51.7,
+      "drivingMin": 51.7,
+      "fuelTRY": 139,
+      "tollTRY": 0,
+      "parkingTRY": 100,
+      "totalTRY": 239
+     },
+     "transit": {
+      "doorToDoorMin": 0,
+      "rideMin": 0,
+      "waitMin": 0,
+      "walkMin": 0,
+      "fareTRY": 0,
+      "feasibleLegs": 0,
+      "totalLegs": 2,
+      "totalTRY": 0,
+      "feasible": false,
+      "note": "Bakirkoy→Kadikoy: bu çift için uygun hat/vapur yok (en yakın duraklar yürüme mesafesinde değil)"
+     }
+    }
+   }
+  },
+  {
+   "name": "coords-and-airport",
+   "path": "/day",
+   "request": {
+    "stops": [
+     {
+      "name": "Home",
+      "lat": 41,
+      "lng": 29.1
+     },
+     "Ist Havalimani",
+     "Sisli",
+     "Pendik",
+     "Umraniye",
+     "Eyup",
+     {
+      "name": "Home",
+      "lat": 41,
+      "lng": 29.1
+     }
+    ],
+    "window": {
+     "start": "09:00",
+     "end": "17:00"
+    }
+   },
+   "response": {
+    "mode": "shortest",
+    "order": [
+     "Home",
+     "Eyup",
+     "Istanbul Havalimani",
+     "Sisli",
+     "Umraniye",
+     "Pendik",
+     "Home"
+    ],
+    "recommendedDeparture": "11:00",
+    "arrival": "14:49",
+    "savedByOrdering": 64,
+    "legs": [
+     {
+      "from": "Home",
+      "to": "Eyup",
+      "depart": "11:00",
+      "arrive": "11:29",
+      "durationMin": 28.9,
+      "distanceKm": 20.1,
+      "crossing": {
+       "id": "15temmuz",
+       "name": "15 Temmuz Sehitler Koprusu",
+       "direction": "A2E"
+      },
+      "tollTRY": 59,
+      "transit": {
+       "feasible": false,
+       "note": "bu çift için uygun hat/vapur yok (en yakın duraklar yürüme mesafesinde değil)"
+      }
+     },
+     {
+      "from": "Eyup",
+      "to": "Istanbul Havalimani",
+      "depart": "11:29",
+      "arrive": "12:21",
+      "durationMin": 51.8,
+      "distanceKm": 38.7,
+      "crossing": null,
+      "tollTRY": 0,
+      "transit": {
+       "feasible": false,
+       "note": "bu çift için uygun hat/vapur yok (en yakın duraklar yürüme mesafesinde değil)"
+      }
+     },
+     {
+      "from": "Istanbul Havalimani",
+      "to": "Sisli",
+      "depart": "12:21",
+      "arrive": "13:15",
+      "durationMin": 54,
+      "distanceKm": 41,
+      "crossing": null,
+      "tollTRY": 0,
+      "transit": {
+       "feasible": false,
+       "note": "bu çift için uygun hat/vapur yok (en yakın duraklar yürüme mesafesinde değil)"
+      }
+     },
+     {
+      "from": "Sisli",
+      "to": "Umraniye",
+      "depart": "13:15",
+      "arrive": "13:37",
+      "durationMin": 22.3,
+      "distanceKm": 16.8,
+      "crossing": {
+       "id": "15temmuz",
+       "name": "15 Temmuz Sehitler Koprusu",
+       "direction": "E2A"
+      },
+      "tollTRY": 0,
+      "transit": {
+       "feasible": false,
+       "note": "bu çift için uygun hat/vapur yok (en yakın duraklar yürüme mesafesinde değil)"
+      }
+     },
+     {
+      "from": "Umraniye",
+      "to": "Pendik",
+      "depart": "13:37",
+      "arrive": "14:12",
+      "durationMin": 35.2,
+      "distanceKm": 25.9,
+      "crossing": null,
+      "tollTRY": 0,
+      "transit": {
+       "feasible": false,
+       "note": "bu çift için uygun hat/vapur yok (en yakın duraklar yürüme mesafesinde değil)"
+      }
+     },
+     {
+      "from": "Pendik",
+      "to": "Home",
+      "depart": "14:12",
+      "arrive": "14:49",
+      "durationMin": 37.1,
+      "distanceKm": 25.7,
+      "crossing": null,
+      "tollTRY": 0,
+      "transit": {
+       "feasible": false,
+       "note": "bu çift için uygun hat/vapur yok (en yakın duraklar yürüme mesafesinde değil)"
+      }
+     }
+    ],
+    "totals": {
+     "drivingMin": 229.3,
+     "dwellMin": 0,
+     "doorToDoorMin": 229.3,
+     "distanceKm": 168.2,
+     "fuelTRY": 834,
+     "tollTRY": 59,
+     "totalTRY": 893
+    },
+    "modes": {
+     "car": {
+      "doorToDoorMin": 229.3,
+      "drivingMin": 229.3,
+      "fuelTRY": 834,
+      "tollTRY": 59,
+      "parkingTRY": 250,
+      "totalTRY": 1143
+     },
+     "transit": {
+      "doorToDoorMin": 0,
+      "rideMin": 0,
+      "waitMin": 0,
+      "walkMin": 0,
+      "fareTRY": 0,
+      "feasibleLegs": 0,
+      "totalLegs": 6,
+      "totalTRY": 0,
+      "feasible": false,
+      "note": "Home→Eyup: bu çift için uygun hat/vapur yok (en yakın duraklar yürüme mesafesinde değil)"
+     }
+    }
+   }
+  },
+  {
+   "name": "plan-depart",
+   "path": "/plan",
+   "request": {
+    "from": "Kadikoy",
+    "to": "Bakirkoy",
+    "depart": "08:30"
+   },
+   "response": {
+    "from": "Kadikoy",
+    "to": "Bakirkoy",
+    "depart": "08:30",
+    "arrive": "09:15",
+    "durationMin": 44.5,
+    "distanceKm": 16.7,
+    "departureScanUsed": "verilen kalkis kullanildi",
+    "crossing": {
+     "needed": true,
+     "from": "ASIA",
+     "to": "EU",
+     "direction": "A2E",
+     "valueOfTimeTRYPerMin": 5,
+     "best": {
+      "id": "15temmuz",
+      "name": "15 Temmuz Sehitler Koprusu",
+      "type": "bridge",
+      "approachMin": 22,
+      "egressMin": 51.2,
+      "totalMin": 73.2,
+      "detourKm": 21.1,
+      "toll": 59,
+      "sev": 0,
+      "score": 425
+     },
+     "alternatives": [
+      {
+       "id": "avrasya",
+       "name": "Avrasya Tuneli",
+       "type": "tunnel",
+       "approachMin": 7.6,
+       "egressMin": 37.1,
+       "totalMin": 44.7,
+       "detourKm": 12.5,
+       "toll": 285,
+       "sev": 0,
+       "score": 508.5
+      },
+      {
+       "id": "fsm",
+       "name": "Fatih Sultan Mehmet Koprusu",
+       "type": "bridge",
+       "approachMin": 41.6,
+       "egressMin": 61.2,
+       "totalMin": 102.8,
+       "detourKm": 31.2,
+       "toll": 59,
+       "sev": 0,
+       "score": 573
+      },
+      {
+       "id": "yss",
+       "name": "Yavuz Sultan Selim Koprusu",
+       "type": "bridge",
+       "approachMin": 86.8,
+       "egressMin": 73.5,
+       "totalMin": 160.3,
+       "detourKm": 56,
+       "toll": 95,
+       "sev": 0,
+       "score": 896.5
+      }
+     ],
+     "refTime": "08:30"
+    },
+    "cost": {
+     "fuelTRY": 83,
+     "tollTRY": 59,
+     "totalTRY": 142,
+     "assumptions": {
+      "litersPer100km": 8,
+      "pricePerLiterTRY": 62,
+      "crossingId": "15temmuz",
+      "direction": "A2E"
+     },
+     "note": "Toll/yakit degerleri ornektir — gercek tarifeyle guncelle."
+    }
+   }
+  },
+  {
+   "name": "plan-scan",
+   "path": "/plan",
+   "request": {
+    "from": "Tuzla",
+    "to": "Maslak"
+   },
+   "response": {
+    "from": "Tuzla",
+    "to": "Maslak",
+    "depart": "12:00",
+    "arrive": "13:12",
+    "durationMin": 71.9,
+    "distanceKm": 54.6,
+    "departureScanUsed": {
+     "best": {
+      "depart": "12:00",
+      "departMin": 720,
+      "minutes": 71.9,
+      "arrive": "13:12"
+     }
+    },
+    "crossing": {
+     "needed": true,
+     "from": "ASIA",
+     "to": "EU",
+     "direction": "A2E",
+     "valueOfTimeTRYPerMin": 5,
+     "best": {
+      "id": "fsm",
+      "name": "Fatih Sultan Mehmet Koprusu",
+      "type": "bridge",
+      "approachMin": 65.1,
+      "egressMin": 7.4,
+      "totalMin": 72.5,
+      "detourKm": 40.8,
+      "toll": 59,
+      "sev": 0,
+      "score": 421.5
+     },
+     "alternatives": [
+      {
+       "id": "15temmuz",
+       "name": "15 Temmuz Sehitler Koprusu",
+       "type": "bridge",
+       "approachMin": 60.2,
+       "egressMin": 13.3,
+       "totalMin": 73.5,
+       "detourKm": 41.3,
+       "toll": 59,
+       "sev": 0,
+       "score": 426.5
+      },
+      {
+       "id": "yss",
+       "name": "Yavuz Sultan Selim Koprusu",
+       "type": "bridge",
+       "approachMin": 81,
+       "egressMin": 23,
+       "totalMin": 104,
+       "detourKm": 58.4,
+       "toll": 95,
+       "sev": 0,
+       "score": 615
+      },
+      {
+       "id": "avrasya",
+       "name": "Avrasya Tuneli",
+       "type": "tunnel",
+       "approachMin": 57.2,
+       "egressMin": 23.2,
+       "totalMin": 80.4,
+       "detourKm": 45.2,
+       "toll": 285,
+       "sev": 0,
+       "score": 687
+      }
+     ],
+     "refTime": "12:00"
+    },
+    "cost": {
+     "fuelTRY": 271,
+     "tollTRY": 59,
+     "totalTRY": 330,
+     "assumptions": {
+      "litersPer100km": 8,
+      "pricePerLiterTRY": 62,
+      "crossingId": "fsm",
+      "direction": "A2E"
+     },
+     "note": "Toll/yakit degerleri ornektir — gercek tarifeyle guncelle."
+    }
+   }
+  },
+  {
+   "name": "scan",
+   "path": "/scan",
+   "request": {
+    "from": "Tuzla",
+    "to": "Maslak"
+   },
+   "response": {
+    "from": "Tuzla",
+    "to": "Maslak",
+    "best": {
+     "depart": "12:00",
+     "departMin": 720,
+     "minutes": 71.9,
+     "arrive": "13:12"
+    },
+    "sampleCount": 91
+   }
+  },
+  {
+   "name": "deadline",
+   "path": "/deadline",
+   "request": {
+    "from": "Tuzla",
+    "to": "Maslak",
+    "arriveBy": "17:30"
+   },
+   "response": {
+    "from": "Tuzla",
+    "to": "Maslak",
+    "arriveBy": "17:30",
+    "latest": {
+     "depart": "15:30",
+     "departMin": 930,
+     "minutes": 114.4,
+     "arrive": "17:24"
+    },
+    "feasible": true,
+    "note": null
+   }
+  },
+  {
+   "name": "optimize",
+   "path": "/optimize",
+   "request": {
+    "stops": [
+     "Levent",
+     "Kartal",
+     "Sisli",
+     "Besiktas",
+     "Maslak"
+    ]
+   },
+   "response": {
+    "baseline": {
+     "order": [
+      "Levent",
+      "Kartal",
+      "Sisli",
+      "Besiktas",
+      "Maslak"
+     ],
+     "minutes": 110.6
+    },
+    "optimized": {
+     "order": [
+      "Levent",
+      "Maslak",
+      "Sisli",
+      "Besiktas",
+      "Kartal"
+     ],
+     "minutes": 62.7
+    },
+    "savedMinutes": 47.9,
+    "refTime": "12:00",
+    "stopCount": 5
+   }
+  }
+ ]
+}
