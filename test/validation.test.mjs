@@ -86,3 +86,13 @@ test("GET /places lists the built-in places with their side", async () => {
   assert.ok(r.json.places.length >= 20);
   assert.deepEqual(r.json.places.find((p) => p.name === "Kadikoy"), { name: "Kadikoy", side: "ASIA" });
 });
+
+test("/day: a geocoder hit outside Istanbul is rejected", async () => {
+  const ankara = await startServer({ geocode: async (q) => (q === "Kale" ? { name: "Ankara Kalesi", lat: 39.94, lng: 32.86, side: "ASIA" } : { error: "not_found" }) });
+  try {
+    const r = await ankara.request("POST", "/day", { stops: [{ lat: 41.0, lng: 29.0 }, "Kale"] });
+    assert.equal(r.status, 400);
+    assert.equal(r.json.error.field, "stops[1]");
+    assert.match(r.json.error.message, /outside Istanbul/);
+  } finally { await ankara.close(); }
+});

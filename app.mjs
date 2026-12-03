@@ -26,7 +26,7 @@ import { tripCost } from "./cost.mjs";
 import { getWeather } from "./weather.mjs";
 import { planDayWithTraffic } from "./day.mjs";
 import { providerFromEnv } from "./traffic.mjs";
-import { ApiError, bad, checkLocation, parseClock, validateDayRequest, dwellByResolvedName, MAX_STOPS } from "./validate.mjs";
+import { ApiError, bad, checkLocation, parseClock, validateDayRequest, dwellByResolvedName, MAX_STOPS, ISTANBUL_BOUNDS } from "./validate.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const TOURS_FILE = join(__dirname, "tours.json");
@@ -54,6 +54,9 @@ async function resolvePoint(p, field, geocodeFn = geocode) {
   const g = await geocodeFn(loc);
   if (g.error === "not_found") throw bad(`Unknown place "${loc}". Try a district name such as Kadikoy or Levent.`, field, "unknown_place");
   if (g.error) throw bad(`Could not look up "${loc}" (geocoder unreachable). Try a district name from the list.`, field, "unknown_place");
+  const b = ISTANBUL_BOUNDS;
+  if (g.lat < b.minLat || g.lat > b.maxLat || g.lng < b.minLng || g.lng > b.maxLng)
+    throw bad(`"${loc}" was found outside Istanbul (${g.name}). Try a more specific name.`, field, "unknown_place");
   return g;
 }
 const resolveAll = (list, field, geocodeFn) => Promise.all(list.map((p, i) => resolvePoint(p, `${field}[${i}]`, geocodeFn)));
