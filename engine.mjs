@@ -1,13 +1,14 @@
 // engine.mjs — rota motorunun cekirdegi
-// Canli Directions API'si olmadan deterministik bir model:
-//   mesafe (haversine) + sehir ici dolanim katsayisi + saatlik trafik egrisi.
-// Ayni girdi -> ayni cikti. Sabitler tepede; gercek olcumlerle ince ayar yapilir.
+// Canli veri olmadan deterministik bir model:
+//   mesafe (haversine) + sehir ici dolanim katsayisi + SIMULE saatlik trafik profili.
+// Ayni girdi -> ayni cikti. Gercek trafik icin traffic.mjs'deki saglayicilara bakin.
 
 export const CONFIG = {
   detour: 1.35,        // kus ucusu -> gercek yol carpani (sehir ici)
   freeFlowKmh: 46,     // bos yol ortalama hizi (km/s)
-  // trafik egrisi: taban + sabah zirvesi + aksam zirvesi (Gauss)
-  traffic: {
+  // SIMULE trafik profili: elle ayarlanmis taban + sabah/aksam Gauss zirveleri.
+  // Olculmus veriye uydurulmamistir; yalnizca tipik bir is gunu seklini taklit eder.
+  simulatedProfile: {
     base: 1.0,
     morning: { center: 8.5 * 60, amp: 1.05, sigma: 75 },
     evening: { center: 18.0 * 60, amp: 1.25, sigma: 95 }
@@ -23,12 +24,15 @@ export function haversineKm(a, b) {
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
-// Belirli bir dakikadaki (00:00'dan) trafik yogunlugu carpani (>=1).
+// Bu modelin urettigi her sure bu etiketi tasir (API: "trafficSource").
+export const SIMULATED = "simulated";
+
+// Belirli bir dakikadaki (00:00'dan) SIMULE trafik yogunlugu carpani (>=1).
 // rainBoost: yagmur varsa ek yuzde (0.15 = +%15) verilebilir.
-export function congestionAt(minuteOfDay, rainBoost = 0) {
+export function simulatedCongestionAt(minuteOfDay, rainBoost = 0) {
   const t = ((minuteOfDay % 1440) + 1440) % 1440;
   const g = (p) => p.amp * Math.exp(-((t - p.center) ** 2) / (2 * p.sigma ** 2));
-  const c = CONFIG.traffic.base + g(CONFIG.traffic.morning) + g(CONFIG.traffic.evening);
+  const c = CONFIG.simulatedProfile.base + g(CONFIG.simulatedProfile.morning) + g(CONFIG.simulatedProfile.evening);
   return c * (1 + rainBoost);
 }
 
@@ -38,7 +42,7 @@ export function travelMinutes(a, b, depart = 12 * 60, rainBoost = 0) {
   const km = haversineKm(a, b) * CONFIG.detour;
   const freeMin = (km / CONFIG.freeFlowKmh) * 60;
   const mid = depart + freeMin / 2;
-  const dur = freeMin * congestionAt(mid, rainBoost);
+  const dur = freeMin * simulatedCongestionAt(mid, rainBoost);
   return { km: round1(km), freeMin: round1(freeMin), minutes: round1(dur) };
 }
 

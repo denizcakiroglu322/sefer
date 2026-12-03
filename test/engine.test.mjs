@@ -1,30 +1,30 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { congestionAt, travelMinutes, scanDeparture, latestDeparture, optimizeSequence, haversineKm } from "../engine.mjs";
+import { simulatedCongestionAt, travelMinutes, scanDeparture, latestDeparture, optimizeSequence, haversineKm } from "../engine.mjs";
 import { GAZETTEER as G } from "../geo.mjs";
 
 const H = (h, m = 0) => h * 60 + m;
 
-test("congestionAt: ~1.0 at night, peaks at 08:30 and 18:00, evening is the worst", () => {
-  assert.ok(Math.abs(congestionAt(H(3)) - 1) < 0.001);
-  const morning = congestionAt(H(8, 30)), evening = congestionAt(H(18)), noon = congestionAt(H(12));
+test("simulatedCongestionAt: ~1.0 at night, peaks at 08:30 and 18:00, evening is the worst", () => {
+  assert.ok(Math.abs(simulatedCongestionAt(H(3)) - 1) < 0.001);
+  const morning = simulatedCongestionAt(H(8, 30)), evening = simulatedCongestionAt(H(18)), noon = simulatedCongestionAt(H(12));
   assert.ok(morning > 2 && evening > morning, `morning ${morning}, evening ${evening}`);
   assert.ok(noon < 1.1);
   // local maxima: neighbours on both sides are lower
   for (const peak of [H(8, 30), H(18)]) {
-    assert.ok(congestionAt(peak) > congestionAt(peak - 30));
-    assert.ok(congestionAt(peak) > congestionAt(peak + 30));
+    assert.ok(simulatedCongestionAt(peak) > simulatedCongestionAt(peak - 30));
+    assert.ok(simulatedCongestionAt(peak) > simulatedCongestionAt(peak + 30));
   }
 });
 
-test("congestionAt: wraps around midnight and never drops below 1", () => {
-  assert.equal(congestionAt(H(18) + 1440), congestionAt(H(18)));
-  assert.equal(congestionAt(H(18) - 1440), congestionAt(H(18)));
-  for (let m = 0; m < 1440; m += 15) assert.ok(congestionAt(m) >= 1);
+test("simulatedCongestionAt: wraps around midnight and never drops below 1", () => {
+  assert.equal(simulatedCongestionAt(H(18) + 1440), simulatedCongestionAt(H(18)));
+  assert.equal(simulatedCongestionAt(H(18) - 1440), simulatedCongestionAt(H(18)));
+  for (let m = 0; m < 1440; m += 15) assert.ok(simulatedCongestionAt(m) >= 1);
 });
 
-test("congestionAt: rain boost is multiplicative", () => {
-  assert.ok(Math.abs(congestionAt(H(12), 0.18) - congestionAt(H(12)) * 1.18) < 1e-12);
+test("simulatedCongestionAt: rain boost is multiplicative", () => {
+  assert.ok(Math.abs(simulatedCongestionAt(H(12), 0.18) - simulatedCongestionAt(H(12)) * 1.18) < 1e-12);
 });
 
 test("travelMinutes: distance × detour, time grows in the peak, zero for the same point", () => {
