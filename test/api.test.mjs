@@ -28,6 +28,12 @@ test("POST /day returns order, departure, legs, totals and modes", async () => {
   assert.equal(d.totals.tollTRY, 59);
   assert.equal(d.totals.totalTRY, d.totals.fuelTRY + d.totals.tollTRY);
   assert.ok(d.modes.car && d.modes.transit);
+  assert.deepEqual(d.points.map((p) => p.name), d.order);
+  assert.ok(d.points.every((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng) && (p.side === "EU" || p.side === "ASIA")));
+  const why = d.legs[0].crossing.why;
+  assert.equal(why.options[0].id, d.legs[0].crossing.id);
+  assert.deepEqual(why.options.map((o) => o.id).sort(), ["15temmuz", "avrasya", "fsm", "yss"]);
+  assert.equal(d.legs[1].crossing, null);
 });
 
 test("POST /day uses the injected weather (rain slows the plan)", async () => {
@@ -55,4 +61,11 @@ test("POST /day rejects malformed JSON with 400", async () => {
 test("unknown route is 404", async () => {
   const r = await srv.request("GET", "/nope");
   assert.equal(r.status, 404);
+});
+
+test("GET / serves the web UI", async () => {
+  const r = await srv.request("GET", "/");
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get("content-type"), /text\/html/);
+  assert.match(r.text, /<title>Sefer/);
 });

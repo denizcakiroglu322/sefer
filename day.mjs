@@ -3,6 +3,7 @@
 
 import { travelMinutes, fmt, SIMULATED } from "./engine.mjs";
 import { chooseCrossing, CROSSINGS } from "./bridges.mjs";
+import { sideOf } from "./geo.mjs";
 import { tollFor, fuelCost, PARKING_TRY_PER_STOP } from "./cost.mjs";
 import { transitLeg, applyFareLadder } from "./transit.mjs";
 
@@ -59,6 +60,16 @@ export function orderFixedEnds(pts, refMin, rainBoost) {
 
 // Verilen sira + kalkis icin gunu bacak bacak simule et; saat dwell'lerle ilerler.
 // withTransit=true ise her bacaga transit secenegi eklenir (yalniz nihai planda; tarama hizli kalsin).
+// Every crossing that was compared, best first: what the UI uses to explain the choice.
+const crossingWhy = (cr) => ({
+  valueOfTimeTRYPerMin: cr.valueOfTimeTRYPerMin,
+  options: [cr.best, ...cr.alternatives].map((c) => ({ id: c.id, name: c.name, minutes: c.totalMin, tollTRY: c.toll, score: c.score }))
+});
+
+const crossingLocation = (id) => { const c = CROSSINGS.find((x) => x.id === id); return { lat: c.lat, lng: c.lng }; };
+
+const pointsOf = (pts) => pts.map((p) => ({ name: p.name, lat: p.lat, lng: p.lng, side: sideOf(p) }));
+
 export function simulateDay(pts, departMin, dwellOf, rainBoost, withTransit = false) {
   let clock = departMin, drivingMin = 0, dwellMin = 0, totalKm = 0, tollTRY = 0;
   const legs = [];
@@ -80,7 +91,7 @@ export function simulateDay(pts, departMin, dwellOf, rainBoost, withTransit = fa
       from: a.name, to: b.name,
       depart: fmt.hhmm(legDepartMin), arrive: fmt.hhmm(legDepartMin + legMin),
       durationMin: legMin, distanceKm: leg.km,
-      crossing: crossingId ? { id: crossingId, name: cr.best.name, direction } : null,
+      crossing: crossingId ? { id: crossingId, name: cr.best.name, direction, location: crossingLocation(crossingId), why: crossingWhy(cr) } : null,
       tollTRY: toll
     };
     if (withTransit) {
@@ -162,7 +173,7 @@ function planDayDetailed(pts, { mode, winStart, winEnd, arriveBy, dwell, optimiz
     if (!best)
       return {
         out: {
-          mode, feasible: false, order: orderedPts.map((p) => p.name),
+          mode, feasible: false, order: orderedPts.map((p) => p.name), points: pointsOf(orderedPts),
           note: `No departure in this window arrives by ${fmt.hhmm(arriveBy)}.`
         },
         orderedPts, dwellOf
@@ -228,6 +239,7 @@ function planDayDetailed(pts, { mode, winStart, winEnd, arriveBy, dwell, optimiz
   const out = {
     mode,
     order: orderedPts.map((p) => p.name),
+    points: pointsOf(orderedPts),
     recommendedDeparture: fmt.hhmm(best.depart),
     arrival: fmt.hhmm(finalSim.arrivalMin),
     savedByOrdering,

@@ -9,7 +9,7 @@ import { startServer } from "./helpers.mjs";
 const baseline = JSON.parse(readFileSync(new URL("./fixtures/baseline.json", import.meta.url), "utf8"));
 
 // Fields added after the baseline was recorded; they are not part of the original contract.
-const ADDED_FIELDS = ["trafficSource"];
+const ADDED_FIELDS = ["trafficSource", "points", "why", "location"];
 // Fields deliberately removed since: "sev" was the community-congestion seam, always 0.
 const REMOVED_FIELDS = ["sev"];
 const strip = (o, drop = ADDED_FIELDS) => {
