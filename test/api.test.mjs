@@ -43,7 +43,8 @@ test("POST /day uses the injected weather (rain slows the plan)", async () => {
 test("POST /day rejects a missing stops list with 400", async () => {
   const r = await srv.request("POST", "/day", {});
   assert.equal(r.status, 400);
-  assert.ok(r.json.error);
+  assert.equal(r.json.error.code, "invalid_request");
+  assert.equal(r.json.error.field, "stops");
 });
 
 test("POST /day rejects malformed JSON with 400", async () => {
