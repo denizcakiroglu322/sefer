@@ -86,7 +86,7 @@ export const LINES = {
 
 // Vapur: duz ucret, headway 25, ilk 07:00 son 21:00. Nokta-nokta (terminal) hatlar.
 export const FERRY = {
-  id: "ferry", name: "Vapur", operator: "İBB",
+  id: "ferry", name: "Ferry", operator: "İBB",
   headway: { PEAK: 25, OFFPEAK: 25 }, first: 7 * 60, last: 21 * 60, fare: () => FLAT_FARE,
   routes: [
     { name: "Kadıköy↔Beşiktaş", t1: { name: "Kadıköy", lat: 40.9907, lng: 29.0245 }, t2: { name: "Beşiktaş", lat: 41.0415, lng: 29.0080 }, rideMin: 20 },
@@ -186,7 +186,7 @@ function transferOptions(tp, from, to, departMin) {
         { mode: L2.mode, line: L2.name, from: tp.station, to: L2.stations[ex.idx].name, min: r1(rideB) },
         { mode: "walk", from: L2.stations[ex.idx].name, min: r1(egressW) }
       ],
-      summary: `${L1.name}→${L2.name} (aktarma: ${tp.station})`
+      summary: `${L1.name}→${L2.name} (change at ${tp.station})`
     });
   }
   return out;
@@ -201,7 +201,7 @@ function ferryOptions(from, to, departMin) {
     else continue;
     const accessW = walkMin(from, a);
     const veh = nextVehicle(FERRY, departMin + accessW);
-    if (!veh) { out.push({ blocked: "Vapur" }); continue; }
+    if (!veh) { out.push({ blocked: "Ferry" }); continue; }
     const egressW = walkMin(b, to);
     out.push({
       total: accessW + veh.wait + route.rideMin + egressW,
@@ -210,10 +210,10 @@ function ferryOptions(from, to, departMin) {
       boardings: [{ line: "ferry", fullFare: FLAT_FARE, boardMin: veh.board }],
       legs: [
         { mode: "walk", to: a.name, min: r1(accessW) },
-        { mode: "ferry", line: "Vapur", from: a.name, to: b.name, min: route.rideMin },
+        { mode: "ferry", line: "Ferry", from: a.name, to: b.name, min: route.rideMin },
         { mode: "walk", from: b.name, min: r1(egressW) }
       ],
-      summary: `Vapur (${a.name}→${b.name})`
+      summary: `Ferry (${a.name}→${b.name})`
     });
   }
   return out;
@@ -233,8 +233,8 @@ export function transitLeg(from, to, departMin) {
   const feasible = raw.filter((o) => o.total != null && !o.blocked);
   if (!feasible.length) {
     const blocked = raw.filter((o) => o.blocked).map((o) => o.blocked);
-    if (blocked.length) return { feasible: false, note: `son sefer geçti (${[...new Set(blocked)].join(", ")})` };
-    return { feasible: false, note: "bu çift için uygun hat/vapur yok (en yakın duraklar yürüme mesafesinde değil)" };
+    if (blocked.length) return { feasible: false, note: `last service has left (${[...new Set(blocked)].join(", ")})` };
+    return { feasible: false, note: "no rail or ferry line within walking distance of both stops" };
   }
   feasible.sort((a, b) => a.total - b.total);
   const best = feasible[0];

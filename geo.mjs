@@ -79,8 +79,8 @@ export async function geocode(q, { fetchImpl = globalThis.fetch } = {}) {
   try {
     const live = await nominatim(q, fetchImpl);
     if (live) return live;
-    return { error: "not_found", q, note: "Gazetteer ve Nominatim'de bulunamadi." };
+    return { error: "not_found", q, note: "Not found in the built-in list or Nominatim." };
   } catch (e) {
-    return { error: "geocode_failed", q, note: "Nominatim'e ulasilamadi (cevrimdisi olabilir): " + e.message };
+    return { error: "geocode_failed", q, note: "Nominatim unreachable: " + e.message };
   }
 }

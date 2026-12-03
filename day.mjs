@@ -163,7 +163,7 @@ function planDayDetailed(pts, { mode, winStart, winEnd, arriveBy, dwell, optimiz
       return {
         out: {
           mode, feasible: false, order: orderedPts.map((p) => p.name),
-          note: `Bu pencerede ${fmt.hhmm(arriveBy)} deadline'ina yetisen kalkis yok.`
+          note: `No departure in this window arrives by ${fmt.hhmm(arriveBy)}.`
         },
         orderedPts, dwellOf
       };
@@ -214,13 +214,13 @@ function planDayDetailed(pts, { mode, winStart, winEnd, arriveBy, dwell, optimiz
     }
     if (tBest != null) {
       const probe = simulateTransitDay(orderedPts, tBest + STEP, dwellOf);
-      let limitingLine = "deadline", note = `${fmt.hhmm(arriveBy)} deadline bağlayıcı (son tren değil)`;
-      if (!probe.feasible) { limitingLine = probe.failAt; note = `son sefer/uygunluk sınırı: ${probe.note}`; }
+      let limitingLine = "deadline", note = `the ${fmt.hhmm(arriveBy)} deadline is the limit (not the last train)`;
+      if (!probe.feasible) { limitingLine = probe.failAt; note = `last service is the limit: ${probe.note}`; }
       transitDeadline = { feasible: true, lastFeasibleDeparture: fmt.hhmm(tBest), limitingLine, note };
     } else {
       transitDeadline = {
         feasible: false,
-        note: firstFail ? `${firstFail.failAt}: ${firstFail.note}` : `transit ${fmt.hhmm(arriveBy)} deadline'ina yetişemiyor`
+        note: firstFail ? `${firstFail.failAt}: ${firstFail.note}` : `transit cannot arrive by ${fmt.hhmm(arriveBy)}`
       };
     }
   }

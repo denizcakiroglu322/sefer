@@ -7,10 +7,10 @@ import { sideOf } from "./geo.mjs";
 import { tollFor } from "./cost.mjs";
 
 export const CROSSINGS = [
-  { id: "15temmuz", name: "15 Temmuz Sehitler Koprusu", lat: 41.0450, lng: 29.0350, type: "bridge" },
-  { id: "fsm",      name: "Fatih Sultan Mehmet Koprusu", lat: 41.0910, lng: 29.0610, type: "bridge" },
-  { id: "yss",      name: "Yavuz Sultan Selim Koprusu",  lat: 41.2010, lng: 29.1140, type: "bridge" },
-  { id: "avrasya",  name: "Avrasya Tuneli",              lat: 40.9950, lng: 29.0000, type: "tunnel" }
+  { id: "15temmuz", name: "15 Temmuz Şehitler Bridge", lat: 41.0450, lng: 29.0350, type: "bridge" },
+  { id: "fsm",      name: "Fatih Sultan Mehmet Bridge", lat: 41.0910, lng: 29.0610, type: "bridge" },
+  { id: "yss",      name: "Yavuz Sultan Selim Bridge",  lat: 41.2010, lng: 29.1140, type: "bridge" },
+  { id: "avrasya",  name: "Eurasia Tunnel (Avrasya)",              lat: 40.9950, lng: 29.0000, type: "tunnel" }
 ];
 
 // Zaman-deger dengesi: 1 dk yolculuk kac TL'ye denk? (knob) 5 TL/dk ~ 300 TL/saat.
@@ -25,7 +25,7 @@ export function chooseCrossing(from, to, opts = {}) {
   const rainBoost = opts.rainBoost ?? 0;
   const fromSide = sideOf(from), toSide = sideOf(to);
   if (fromSide === toSide) {
-    return { needed: false, side: fromSide, note: "Ayni yaka — Bogaz gecisi gerekmiyor." };
+    return { needed: false, side: fromSide, note: "Same side of the Bosphorus; no crossing needed." };
   }
   // yon (A2E/E2A): tek-yon ucretli kopruler yalniz A2E'de ucretli — toll skora girer.
   const direction = fromSide === "ASIA" && toSide === "EU" ? "A2E"

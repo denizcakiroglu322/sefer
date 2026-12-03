@@ -27,7 +27,7 @@ export async function getWeather(lat, lng) {
       available: false,
       rainRisk: false,
       suggestedRainBoost: 0,
-      note: "Hava verisine ulasilamadi (cevrimdisi olabilir): " + e.message
+      note: "Weather unavailable: " + e.message
     };
   }
 }

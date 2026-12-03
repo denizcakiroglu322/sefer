@@ -89,7 +89,7 @@ export function latestDeparture(from, to, arriveByMin, opts = {}) {
     arriveBy: hhmm(arriveByMin),
     latest,
     feasible: !!latest,
-    note: latest ? null : "Bu pencerede deadline'a yetisen kalkis yok."
+    note: latest ? null : "No departure in this window meets the deadline."
   };
 }
 

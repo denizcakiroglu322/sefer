@@ -185,7 +185,7 @@ const routes = {
       arrive: fmt.hhmm(chosenDepart + leg.minutes),
       durationMin: leg.minutes,
       distanceKm: leg.km,
-      departureScanUsed: scan ? { best: scan.best } : "verilen kalkis kullanildi",
+      departureScanUsed: scan ? { best: scan.best } : "given departure used",
       crossing,
       cost,
       trafficSource: SIMULATED,
