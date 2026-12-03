@@ -1,5 +1,7 @@
 # Sefer
 
+[![CI](https://github.com/denizcakiroglu322/sefer/actions/workflows/ci.yml/badge.svg)](https://github.com/denizcakiroglu322/sefer/actions/workflows/ci.yml)
+
 **A departure-time–optimizing, multi-stop route planner for Istanbul.** Sefer decides *when to leave* and *in what order to visit your stops* using a time-dependent traffic model — then picks the right Bosphorus crossing while accounting for **directional bridge tolls**.
 
 **Live demo:** https://sefer-h98a.onrender.com — hit `/health`, then try the `/day` example below.
@@ -96,6 +98,7 @@ Locations are either a name (`"Kadikoy"`, resolved via a built-in gazetteer with
 git clone https://github.com/denizcakiroglu322/sefer.git
 cd sefer
 node server.mjs        # -> "sefer api :3000"   (no install needed: zero dependencies)
+npm test               # node:test, offline
 ```
 
 Node 18+ (developed on 22). The server reads `PORT` from the environment, defaulting to 3000. `node demo.mjs` exercises the core engine without the HTTP layer.
