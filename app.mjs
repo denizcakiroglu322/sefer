@@ -12,7 +12,6 @@
 //   POST /day        {stops,dwell?,window?,mode?,arriveBy?,optimizeOrder?} -> tum gun, COK-MODLU (araç vs toplu): sira+kalkis+ETA+maliyet+modes
 //   GET  /tours                             -> kayitli turlar
 //   POST /tours      {name, stops}          -> tur kaydet
-//   POST /notify     {title, body}          -> bildirim (stub: loglar)
 //
 // from/to/stops: ya {lat,lng} ya da gazetteer/Nominatim ile cozulen "isim".
 
@@ -87,7 +86,6 @@ POST /plan      {from,to,depart?}         rota + kopru + maliyet + hava
 POST /day       {stops,dwell?,window?,mode?}  tum gun cok-modlu: araç vs toplu (sira+kalkis+ETA+maliyet)
 GET  /tours  |  POST /tours {name,stops}  kayitli turlar
 POST /geocode   {q}                       konum cozumle
-POST /notify    {title,body}              bildirim (stub)
 
 from/to/stops: "Tuzla" gibi isim ya da {lat,lng}.
 ornek: curl -s localhost:${PORT}/scan -H 'content-type: application/json' \\
@@ -202,12 +200,6 @@ const routes = {
     tours.push(tour);
     await saveTours(tours);
     return { saved: tour, count: tours.length };
-  },
-
-  "POST /notify": async (body) => {
-    // Stub: gercek entegrasyon (push/WhatsApp/Telegram) buraya baglanir.
-    console.log(`[notify] ${body.title || "(baslik yok)"} — ${body.body || ""}`);
-    return { delivered: true, channel: "console-stub", title: body.title || null };
   }
 };
 

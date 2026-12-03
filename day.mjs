@@ -5,7 +5,6 @@ import { travelMinutes, fmt, SIMULATED } from "./engine.mjs";
 import { chooseCrossing, CROSSINGS } from "./bridges.mjs";
 import { tollFor, fuelCost, PARKING_TRY_PER_STOP } from "./cost.mjs";
 import { transitLeg, applyFareLadder } from "./transit.mjs";
-import { noCongestion } from "./congestion.mjs";
 
 // ---- /day yardimcilari: cok-duraklin gun plani (mevcut motoru birlestirir) -----
 // Tum noktalar arasi surus suresi (dk) matrisi — referans saatte.
@@ -60,7 +59,7 @@ export function orderFixedEnds(pts, refMin, rainBoost) {
 
 // Verilen sira + kalkis icin gunu bacak bacak simule et; saat dwell'lerle ilerler.
 // withTransit=true ise her bacaga transit secenegi eklenir (yalniz nihai planda; tarama hizli kalsin).
-export function simulateDay(pts, departMin, dwellOf, rainBoost, withTransit = false, congestion = noCongestion) {
+export function simulateDay(pts, departMin, dwellOf, rainBoost, withTransit = false) {
   let clock = departMin, drivingMin = 0, dwellMin = 0, totalKm = 0, tollTRY = 0;
   const legs = [];
   let tRide = 0, tWait = 0, tWalk = 0, tTotal = 0, tFeasible = 0, tFailNote = null;
@@ -69,15 +68,13 @@ export function simulateDay(pts, departMin, dwellOf, rainBoost, withTransit = fa
     const a = pts[i], b = pts[i + 1];
     const legDepartMin = clock;
     const leg = travelMinutes(a, b, clock, rainBoost);
-    const cr = chooseCrossing(a, b, { refMin: clock, rainBoost, congestion });
+    const cr = chooseCrossing(a, b, { refMin: clock, rainBoost });
     const crossingId = cr.needed ? cr.best.id : null;
     const direction = cr.needed
       ? (cr.from === "ASIA" && cr.to === "EU" ? "A2E"
          : cr.from === "EU" && cr.to === "ASIA" ? "E2A" : null)
       : null;
-    // secilen kopru tikaliysa (topluluk sinyali) bacak ETA'si da onu yansitir; sinyal yoksa sev=0 -> degismez
-    const sev = cr.needed ? (cr.best.sev || 0) : 0;
-    const legMin = fmt.round1(leg.minutes * (1 + sev));
+    const legMin = leg.minutes;
     const toll = crossingId ? tollFor(crossingId, direction) : 0;
     const legObj = {
       from: a.name, to: b.name,

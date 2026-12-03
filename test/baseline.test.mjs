@@ -9,12 +9,14 @@ import { startServer } from "./helpers.mjs";
 const baseline = JSON.parse(readFileSync(new URL("./fixtures/baseline.json", import.meta.url), "utf8"));
 
 // Fields added after the baseline was recorded; they are not part of the original contract.
-export const ADDED_FIELDS = ["trafficSource"];
-const strip = (o) => {
-  if (Array.isArray(o)) return o.map(strip);
+const ADDED_FIELDS = ["trafficSource"];
+// Fields deliberately removed since: "sev" was the community-congestion seam, always 0.
+const REMOVED_FIELDS = ["sev"];
+const strip = (o, drop = ADDED_FIELDS) => {
+  if (Array.isArray(o)) return o.map((x) => strip(x, drop));
   if (o && typeof o === "object") {
     const out = {};
-    for (const [k, v] of Object.entries(o)) if (!ADDED_FIELDS.includes(k)) out[k] = strip(v);
+    for (const [k, v] of Object.entries(o)) if (!drop.includes(k)) out[k] = strip(v, drop);
     return out;
   }
   return o;
@@ -29,6 +31,6 @@ for (const c of baseline.cases) {
     const r = await srv.request("POST", c.path, c.request);
     assert.equal(r.status, 200);
     const { weather, ...rest } = r.json;
-    assert.deepEqual(strip(rest), c.response);
+    assert.deepEqual(strip(rest), strip(c.response, REMOVED_FIELDS));
   });
 }
