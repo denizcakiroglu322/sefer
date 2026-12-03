@@ -1,8 +1,8 @@
 // day.mjs — cok-duraklin gun plani: sira + kalkis taramasi + bacak ETA + arac/toplu maliyet.
 // HTTP'den bagimsiz (saf); app.mjs noktalari cozer, hava verisini alir ve planDay'i cagirir.
 
-import { travelMinutes, fmt } from "./engine.mjs";
-import { chooseCrossing } from "./bridges.mjs";
+import { travelMinutes, fmt, SIMULATED } from "./engine.mjs";
+import { chooseCrossing, CROSSINGS } from "./bridges.mjs";
 import { tollFor, fuelCost, PARKING_TRY_PER_STOP } from "./cost.mjs";
 import { transitLeg, applyFareLadder } from "./transit.mjs";
 import { noCongestion } from "./congestion.mjs";
@@ -133,7 +133,11 @@ export function simulateTransitDay(pts, departMin, dwellOf) {
 }
 
 // pts: cozulmus noktalar. opts: {mode, winStart, winEnd, arriveBy, dwell, optimizeOrder, rainBoost}
-export function planDay(pts, { mode, winStart, winEnd, arriveBy, dwell, optimizeOrder, rainBoost = 0 }) {
+export function planDay(pts, opts) {
+  return planDayDetailed(pts, opts).out;
+}
+
+function planDayDetailed(pts, { mode, winStart, winEnd, arriveBy, dwell, optimizeOrder, rainBoost = 0 }) {
   const dwellOf = (name) => {
     const d = dwell && dwell[name];
     return Number.isFinite(d) && d > 0 ? d : 0;
@@ -160,8 +164,11 @@ export function planDay(pts, { mode, winStart, winEnd, arriveBy, dwell, optimize
     }
     if (!best)
       return {
-        mode, feasible: false, order: orderedPts.map((p) => p.name),
-        note: `Bu pencerede ${fmt.hhmm(arriveBy)} deadline'ina yetisen kalkis yok.`
+        out: {
+          mode, feasible: false, order: orderedPts.map((p) => p.name),
+          note: `Bu pencerede ${fmt.hhmm(arriveBy)} deadline'ina yetisen kalkis yok.`
+        },
+        orderedPts, dwellOf
       };
   }
 
@@ -240,5 +247,79 @@ export function planDay(pts, { mode, winStart, winEnd, arriveBy, dwell, optimize
     modes
   };
   if (transitDeadline) out.transitDeadline = transitDeadline;
-  return out;
+  return { out, orderedPts, dwellOf };
 }
+
+// ---- trafik saglayicisi ile nihai plani yeniden zamanla ---------------------------
+// Sira ve kalkis SIMULE profil ile secilir (binlerce aday bacak). Canli saglayici
+// (orn. TomTom) yalnizca secilen planin bacaklarini, secilen kopru uzerinden yeniden olcer.
+// Saglayici bir kez basarisiz olursa kalan bacaklar simule kalir (bekleme zinciri olmasin).
+export async function planDayWithTraffic(pts, opts, provider) {
+  const { out, orderedPts, dwellOf } = planDayDetailed(pts, opts);
+  const simLegs = (day) => day.legs.map((l) => ({ ...l, trafficSource: SIMULATED }));
+  if (out.feasible === false) return { ...out, trafficSource: SIMULATED };
+  if (!provider || provider.name === SIMULATED) return { ...out, legs: simLegs(out), trafficSource: SIMULATED };
+
+  const rainBoost = opts.rainBoost ?? 0;
+  const departMin = out.legs.length ? hhmmToMin(out.recommendedDeparture) : 0;
+  // hhmm round-trip loses nothing: departures are on a 5-minute grid.
+  let clock = departMin, drivingMin = 0, km = 0, live = 0, providerDown = false;
+  const legs = [];
+  for (let i = 0; i < out.legs.length; i++) {
+    const leg = out.legs[i], a = orderedPts[i], b = orderedPts[i + 1];
+    const via = leg.crossing ? CROSSINGS.find((c) => c.id === leg.crossing.id) : null;
+    let r = null;
+    if (!providerDown) {
+      r = await provider.getTravelTime(a, b, clock, { via });
+      if (r.source !== "tomtom") providerDown = true;
+    }
+    const isLive = r && r.source === "tomtom";
+    const sim = travelMinutes(a, b, clock, rainBoost);
+    const minutes = isLive ? r.minutes : sim.minutes;
+    const legKm = isLive ? r.km : sim.km;
+    const next = {
+      ...leg,
+      depart: fmt.hhmm(clock), arrive: fmt.hhmm(clock + minutes),
+      durationMin: minutes, distanceKm: legKm,
+      trafficSource: isLive ? "tomtom" : SIMULATED
+    };
+    if (isLive && r.trafficDelayMin != null) next.trafficDelayMin = r.trafficDelayMin;
+    if (r && r.fallbackReason) next.fallbackReason = r.fallbackReason;
+    legs.push(next);
+    if (isLive) live++;
+    clock += minutes; drivingMin += minutes; km += legKm;
+    if (i + 1 < out.legs.length) clock += dwellOf(b.name);
+  }
+
+  const fuelTRY = fuelCost(km);
+  const res = {
+    ...out,
+    arrival: fmt.hhmm(clock),
+    legs,
+    totals: {
+      ...out.totals,
+      drivingMin: fmt.round1(drivingMin),
+      doorToDoorMin: fmt.round1(clock - departMin),
+      distanceKm: fmt.round1(km),
+      fuelTRY,
+      totalTRY: fuelTRY + out.totals.tollTRY
+    },
+    modes: {
+      ...out.modes,
+      car: {
+        ...out.modes.car,
+        doorToDoorMin: fmt.round1(clock - departMin), drivingMin: fmt.round1(drivingMin),
+        fuelTRY, totalTRY: fuelTRY + out.modes.car.tollTRY + out.modes.car.parkingTRY
+      }
+    },
+    trafficSource: live === legs.length ? "tomtom" : live === 0 ? SIMULATED : "mixed",
+    trafficNote: "Departure time and stop order are chosen on the simulated profile; leg times are re-measured by the live provider where available."
+  };
+  if (opts.mode === "deadline" && opts.arriveBy != null && clock > opts.arriveBy) {
+    res.deadlineMet = false;
+    res.deadlineNote = `Live traffic puts arrival at ${fmt.hhmm(clock)}, after ${fmt.hhmm(opts.arriveBy)}. Leave earlier.`;
+  }
+  return res;
+}
+
+const hhmmToMin = (s) => { const [h, m] = s.split(":").map(Number); return h * 60 + m; };

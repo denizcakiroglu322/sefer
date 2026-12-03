@@ -22,11 +22,12 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 import { geocode } from "./geo.mjs";
-import { scanDeparture, latestDeparture, optimizeSequence, travelMinutes, fmt } from "./engine.mjs";
+import { scanDeparture, latestDeparture, optimizeSequence, travelMinutes, fmt, SIMULATED } from "./engine.mjs";
 import { chooseCrossing } from "./bridges.mjs";
 import { tripCost } from "./cost.mjs";
 import { getWeather } from "./weather.mjs";
-import { planDay } from "./day.mjs";
+import { planDayWithTraffic } from "./day.mjs";
+import { providerFromEnv } from "./traffic.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const TOURS_FILE = join(__dirname, "tours.json");
@@ -107,7 +108,7 @@ const routes = {
     const from = await resolvePoint(body.from);
     const to = await resolvePoint(body.to);
     const r = scanDeparture(from, to, body);
-    return { from: from.name, to: to.name, best: r.best, sampleCount: r.sampleCount };
+    return { from: from.name, to: to.name, best: r.best, sampleCount: r.sampleCount, trafficSource: SIMULATED };
   },
 
   "POST /deadline": async (body) => {
@@ -115,7 +116,7 @@ const routes = {
     const to = await resolvePoint(body.to);
     const arr = toMinute(body.arriveBy);
     if (arr == null) throw new Error('arriveBy gerekli ("HH:MM" ya da dakika)');
-    return { from: from.name, to: to.name, ...latestDeparture(from, to, arr, body) };
+    return { from: from.name, to: to.name, ...latestDeparture(from, to, arr, body), trafficSource: SIMULATED };
   },
 
   "POST /optimize": async (body) => {
@@ -124,7 +125,7 @@ const routes = {
     const stops = await Promise.all(body.stops.map(resolvePoint));
     const refMin = body.start != null ? toMinute(body.start) : 12 * 60;
     const origin = body.origin ? await resolvePoint(body.origin) : null;
-    return optimizeSequence(stops, { refMin, rainBoost: body.rainBoost ?? 0, start: origin });
+    return { ...optimizeSequence(stops, { refMin, rainBoost: body.rainBoost ?? 0, start: origin }), trafficSource: SIMULATED };
   },
 
   "POST /day": async (body, deps) => {
@@ -146,7 +147,8 @@ const routes = {
     const wx = await deps.getWeather(pts[0].lat, pts[0].lng);
     const rainBoost = wx.suggestedRainBoost || 0;
 
-    return { ...planDay(pts, { mode, winStart, winEnd, arriveBy, dwell: body.dwell, optimizeOrder: body.optimizeOrder, rainBoost }), weather: wx };
+    const day = await planDayWithTraffic(pts, { mode, winStart, winEnd, arriveBy, dwell: body.dwell, optimizeOrder: body.optimizeOrder, rainBoost }, deps.traffic);
+    return { ...day, weather: wx };
   },
 
   "POST /plan": async (body, deps) => {
@@ -185,6 +187,7 @@ const routes = {
       departureScanUsed: scan ? { best: scan.best } : "verilen kalkis kullanildi",
       crossing,
       cost,
+      trafficSource: SIMULATED,
       weather: wx
     };
   },
@@ -210,7 +213,7 @@ const routes = {
 
 // Dis bagimliliklar sunucu basina enjekte edilir (testler agsiz calissin diye).
 export function createServer(overrides = {}) {
-  const deps = { getWeather, ...overrides };
+  const deps = { getWeather, traffic: providerFromEnv(), ...overrides };
   return http.createServer((req, res) => handle(req, res, deps));
 }
 

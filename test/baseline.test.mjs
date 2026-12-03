@@ -9,7 +9,7 @@ import { startServer } from "./helpers.mjs";
 const baseline = JSON.parse(readFileSync(new URL("./fixtures/baseline.json", import.meta.url), "utf8"));
 
 // Fields added after the baseline was recorded; they are not part of the original contract.
-export const ADDED_FIELDS = [];
+export const ADDED_FIELDS = ["trafficSource"];
 const strip = (o) => {
   if (Array.isArray(o)) return o.map(strip);
   if (o && typeof o === "object") {
