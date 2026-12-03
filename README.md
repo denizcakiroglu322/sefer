@@ -1,118 +1,116 @@
 # Sefer
 
 [![CI](https://github.com/denizcakiroglu322/sefer/actions/workflows/ci.yml/badge.svg)](https://github.com/denizcakiroglu322/sefer/actions/workflows/ci.yml)
+![Node 22](https://img.shields.io/badge/node-22-339933)
+![Zero runtime dependencies](https://img.shields.io/badge/runtime%20deps-0-0b8a5f)
+[![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**A departure-time–optimizing, multi-stop route planner for Istanbul.** Sefer decides *when to leave* and *in what order to visit your stops* using a time-dependent traffic model — then picks the right Bosphorus crossing while accounting for **directional bridge tolls**.
+**Sefer plans a multi-stop day in Istanbul: when to leave, in what order to visit your stops, and which Bosphorus bridge or tunnel to take, toll rules included.**
 
-**Live demo:** https://sefer-h98a.onrender.com — hit `/health`, then try the `/day` example below.
-*(Free tier: the first request after a few idle minutes can take ~30s to wake, then it's instant.)*
+**Live demo:** https://sefer-h98a.onrender.com · [plan the example day](https://sefer-h98a.onrender.com/#example)
+*(Free hosting: the first request after an idle spell takes ~30–50 s while the server wakes up.)*
 
-Zero runtime dependencies — pure Node.js built-ins.
+![Sefer web UI: stop list, recommended departure, stops in order with crossing explanations, and the route map](docs/screenshot.jpg)
 
----
+## What it does
 
-## Why this isn't just "sort the stops"
+- **Picks the departure time.** Scans your window in 5-minute steps and recommends the departure with the least driving, or, in deadline mode, the latest departure that still arrives on time.
+- **Orders your stops.** Start and end stay fixed and the middle stops are reordered for the shortest drive (exhaustive up to 8 middle stops).
+- **Chooses the crossing with Istanbul's toll rules.** 15 Temmuz and FSM charge Asia → Europe only, YSS charges both ways, and the Eurasia Tunnel is fastest but dearest. A Kadıköy round trip over 15 Temmuz costs ₺59, not ₺118.
+- **Compares car and transit.** Per-leg ETAs and fuel, toll and parking cost, against a transit alternative on Marmaray, M2, M4 and two ferry lines with İstanbulkart transfer fares.
 
-Map apps optimize stop order for a **fixed** start time. The parts that actually bite in Istanbul are the ones Sefer focuses on:
+## How it works
 
-- **Departure-time optimization.** It scans a time window and recommends *when to leave*. A Kadıköy→Maslak hop is ~24 min at midday but ~53 min in the 18:00 peak — timing matters as much as ordering.
-- **Istanbul bridge & toll rules.** 15 Temmuz and FSM are tolled **one-way only** (Asia→Europe); the return is free. YSS is tolled **both directions**. A there-and-back trip is **₺59, not ₺118** — and the planner gets this right per leg.
-- **Time + toll crossing selection.** Each crossing is scored by `drive_time × value-of-time + toll`, so it won't pay ₺285 for the Avrasya Tunnel to save a minute, nor send you far out of the way to a "cheap" bridge whose detour costs an hour.
-- **Deadline mode.** "Be at the last stop by 17:30" → it returns the *latest* departure that still makes it.
-
----
-
-## Live example — `POST /day`
-
-```bash
-curl -s https://sefer-h98a.onrender.com/day \
-  -H 'content-type: application/json' \
-  -d '{
-    "stops": ["Kadikoy", "Besiktas", "Levent", "Maslak", "Kadikoy"],
-    "dwell": { "Besiktas": 45, "Levent": 30, "Maslak": 60 },
-    "window": { "start": "12:00", "end": "18:00" }
-  }'
+```
+ POST /day ─► validate.mjs ─► geo.mjs (built-in districts, Nominatim fallback)
+                 │
+                 ▼
+             day.mjs ── for each candidate order × departure (simulated profile) ──┐
+                 │        engine.mjs   distance × detour × simulated traffic curve │
+                 │        bridges.mjs  score = minutes × ₺5/min + directional toll │
+                 │        cost.mjs     fuel, tolls (one-way rules), parking        │
+                 │        transit.mjs  timetabled lines, 90-min fare ladder        │
+                 ▼                                                                 │
+             best plan ◄───────────────────────────────────────────────────────────┘
+                 │
+                 ▼
+             traffic.mjs ─ simulated (default) or TomTom Routing API re-times the final legs
+                 │          through the chosen crossing; falls back to simulated on error
+                 ▼
+             JSON: order, departure, legs with ETA/crossing/why, totals, car vs transit, trafficSource
 ```
 
-**Example response** (trimmed — real output from the live endpoint):
+The search evaluates thousands of candidate legs, so it always runs on the fast, deterministic **simulated profile**: a base level plus morning (08:30) and evening (18:00) peaks. In it, Kadıköy → Maslak takes 24 min at noon and 53 min at 18:00. When `TOMTOM_API_KEY` is set, only the chosen plan's legs are re-measured with live traffic. Every response says which source produced its times (`trafficSource`: `simulated`, `tomtom` or `mixed`).
 
-```json
-{
-  "order": ["Kadikoy", "Maslak", "Levent", "Besiktas", "Kadikoy"],
-  "recommendedDeparture": "12:00",
-  "arrival": "15:06",
-  "savedByOrdering": 1.5,
-  "legs": [
-    { "from": "Kadikoy",  "to": "Maslak",  "durationMin": 23.9, "crossing": { "id": "15temmuz", "direction": "A2E" }, "tollTRY": 59 },
-    "… 2 intra-Europe legs: crossing null, tollTRY 0 …",
-    { "from": "Besiktas", "to": "Kadikoy", "durationMin": 12.6, "crossing": { "id": "15temmuz", "direction": "E2A" }, "tollTRY": 0 }
-  ],
-  "totals": { "drivingMin": 50.6, "dwellMin": 135, "doorToDoorMin": 185.6, "fuelTRY": 181, "tollTRY": 59, "totalTRY": 240 }
-}
-```
-
-> The return leg (`Beşiktaş→Kadıköy`, `E2A`) is **₺0** — 15 Temmuz is tolled one-way only, so the round trip costs ₺59, not ₺118. *(Free tier: the first request can take ~30 s to wake the instance.)*
-
-The response contains:
-
-- `order` — optimized stop sequence (first and last fixed, the middle re-ordered)
-- `recommendedDeparture` / `arrival`, plus `savedByOrdering` (minutes saved vs. your input order)
-- `legs[]` — per leg: drive time, distance, `crossing` (`id`, `direction`) and `tollTRY`
-- `totals` — `drivingMin`, `dwellMin`, `doorToDoorMin`, `fuelTRY`, `tollTRY`, `totalTRY`
-- `weather` — live conditions (rain nudges the traffic estimate)
-
-For the trip above: order `Kadıköy → Maslak → Levent → Beşiktaş → Kadıköy`, leave `12:00`, **total ₺240** — outbound 15 Temmuz at ₺59, **return at ₺0** (one-way rule). Add `"mode": "deadline", "arriveBy": "17:30"` to get the latest departure that still arrives in time.
-
----
-
-## Endpoints
-
-| Method & path | Purpose |
-|---|---|
-| `GET /health` | liveness check |
-| `POST /scan` | shortest-duration departure within a window (single trip) |
-| `POST /deadline` | latest departure to arrive by a given time |
-| `POST /optimize` | optimal stop order at a reference time |
-| `POST /plan` | one trip: route + crossing + cost + live weather |
-| `POST /day` | **the full flow** — order + departure + per-leg ETA/toll + totals |
-| `GET` / `POST /tours` | list / save named tours |
-
-Locations are either a name (`"Kadikoy"`, resolved via a built-in gazetteer with Nominatim fallback) or `{lat, lng}`.
-
----
-
-## Architecture
-
-- **No runtime dependencies** — `node:http` + built-ins (`fetch`, `fs`, `url`). Nothing to install.
-- **Traffic model** (`engine.mjs`) — deterministic and parametric: a base level plus Gaussian **morning (08:30)** and **evening (18:00)** peaks defined in `CONFIG`. Same input → same output; the evening peak runs ~2.2× midday. Distance is haversine × a city detour factor.
-- **Geocoding** (`geo.mjs`) — offline gazetteer of Istanbul districts; Nominatim fallback (3 s timeout). Each point carries its Bosphorus side (Europe / Asia).
-- **Crossing selection** (`bridges.mjs`) — four crossings scored by `time × VALUE_OF_TIME_TRY_PER_MIN + directional toll`; value-of-time is a single tunable knob (default 5 ₺/min).
-- **Cost** (`cost.mjs`) — configurable bridge tolls and fuel; directional one-way toll logic.
-- **Weather** (`weather.mjs`) — live Open-Meteo (3 s timeout, graceful offline fallback); rain raises the congestion multiplier.
-
----
+Crossings are scored by `minutes × value of time + toll`. With the default ₺5/min, Kadıköy → Bakırköy takes 15 Temmuz (about 38 min, ₺59) over the Eurasia Tunnel, which is about 15 min faster but costs ₺285. The tunnel wins once your time is worth ₺15/min or more. These cases are covered by tests in [`test/bridges.test.mjs`](test/bridges.test.mjs).
 
 ## Run locally
 
 ```bash
 git clone https://github.com/denizcakiroglu322/sefer.git
 cd sefer
-node server.mjs        # -> "sefer api :3000"   (no install needed: zero dependencies)
-npm test               # node:test, offline
+npm start            # http://localhost:3000
 ```
 
-Node 18+ (developed on 22). The server reads `PORT` from the environment, defaulting to 3000. `node demo.mjs` exercises the core engine without the HTTP layer.
+Node 22, nothing to install. `npm test` runs the suite (node:test, fully offline). To use live traffic, copy `.env.example` to `.env` and set `TOMTOM_API_KEY`.
 
----
+## API
 
-## Current limitations & roadmap
+```bash
+curl -s localhost:3000/day -H 'content-type: application/json' -d '{
+  "stops":  ["Kadikoy", "Besiktas", "Levent", "Maslak", "Kadikoy"],
+  "dwell":  { "Besiktas": 45, "Levent": 30, "Maslak": 60 },
+  "window": { "start": "12:00", "end": "18:00" }
+}'
+```
 
-Where it honestly stands:
+Response (trimmed, real output):
 
-- **Traffic is modeled, not measured — yet.** The curve is synthetic but realistic (midday ≈ baseline, evening ≈ 2.2× midday). Because `CONFIG` is parametric, wiring in **real İBB hourly traffic data** is the planned next step — a data/calibration change, not a rewrite.
-- **The crossing affects toll, not yet drive time.** A leg's duration is straight-line × detour and doesn't yet route *through* the chosen bridge (approach/egress time). Crossing *selection* is correct; folding bridge geometry into the duration is the next modeling step.
-- **No persistence on the live demo.** Saved tours live in `tours.json`, which is ephemeral on the free tier (resets on restart). A real datastore is future work.
+```json
+{
+  "order": ["Kadikoy", "Maslak", "Levent", "Besiktas", "Kadikoy"],
+  "recommendedDeparture": "12:00",
+  "arrival": "15:06",
+  "trafficSource": "simulated",
+  "legs": [
+    { "from": "Kadikoy", "to": "Maslak", "depart": "12:00", "arrive": "12:24", "durationMin": 23.9,
+      "crossing": { "id": "15temmuz", "direction": "A2E", "why": { "options": ["…all four crossings with minutes, toll, score…"] } },
+      "tollTRY": 59 },
+    "… two legs on the European side …",
+    { "from": "Besiktas", "to": "Kadikoy", "depart": "14:53", "arrive": "15:06", "durationMin": 12.6,
+      "crossing": { "id": "15temmuz", "direction": "E2A" }, "tollTRY": 0 }
+  ],
+  "totals": { "drivingMin": 50.6, "dwellMin": 135, "doorToDoorMin": 185.6, "distanceKm": 36.5, "fuelTRY": 181, "tollTRY": 59, "totalTRY": 240 },
+  "modes": {
+    "car":     { "doorToDoorMin": 185.6, "parkingTRY": 150, "totalTRY": 390 },
+    "transit": { "doorToDoorMin": 275.9, "fareTRY": 131.29, "feasibleLegs": 3, "totalLegs": 4 }
+  }
+}
+```
 
----
+Add `"mode": "deadline", "arriveBy": "17:30"` for the latest departure that still arrives in time (here 14:05). Stops are district names or `{ "lat": …, "lng": … }`. Bad input gets a 400 that names the field:
 
-Built from scratch as a focused prototype: a real Istanbul problem (timing + cross-Bosphorus multi-stop trips), a deterministic engine, and no framework.
+```json
+{ "error": { "code": "invalid_request", "message": "Add at least 2 stops (start and destination)", "field": "stops" } }
+```
+
+Other endpoints: `GET /health`, `GET /places`, `POST /plan` (single trip), `POST /scan`, `POST /deadline`, `POST /optimize`, `POST /geocode`, `GET|POST /tours`. `GET /help` lists them.
+
+## Limitations
+
+- **Traffic is simulated by default.** The curve is hand-tuned to a typical weekday shape, not fitted to measured data. With a TomTom key, only the final legs use live data. The departure and order are still chosen on the simulated profile.
+- **Leg times ignore the chosen bridge's detour.** The simulated leg time is a straight line times a detour factor. The crossing changes the toll, not that time: the crossing comparison uses each crossing's own approach-and-exit estimate. TomTom legs are routed through the chosen crossing.
+- **District-level geocoding.** 21 built-in places; other names go to OpenStreetMap Nominatim. The map draws straight segments, not road geometry.
+- **No live incidents or roadworks**, no day-of-week effect, and rain uses *current* weather (Open-Meteo), not the forecast for your departure.
+- **Sample prices.** Tolls, fuel (₺62/L, 8 L/100 km) and parking (₺50 per stop) are configurable constants in [`cost.mjs`](cost.mjs). Transit covers four lines with approximate headways.
+- **Saved tours** live in a local JSON file, which the free host resets on restart.
+
+## Roadmap
+
+1. Fit the simulated profile to İBB open traffic-index data and publish the fit error.
+2. Feed the bridge approach/exit time into leg durations, with tests showing the before/after change.
+3. Load İBB GTFS for full transit coverage instead of the four hand-coded lines.
+
+## License
+
+[MIT](LICENSE)
