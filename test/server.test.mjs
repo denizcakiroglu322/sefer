@@ -11,7 +11,7 @@ let proc;
 
 before(async () => {
   const server = fileURLToPath(new URL("../server.mjs", import.meta.url));
-  proc = spawn(process.execPath, [server], { env: { ...process.env, PORT: String(PORT) }, stdio: ["ignore", "pipe", "pipe"] });
+  proc = spawn(process.execPath, [server], { env: { ...process.env, PORT: String(PORT), TOMTOM_API_KEY: "" }, stdio: ["ignore", "pipe", "pipe"] });
   await new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error("sunucu baslamadi")), 5000);
     proc.stdout.on("data", (d) => { if (String(d).includes("sefer api")) { clearTimeout(t); resolve(); } });
@@ -49,6 +49,10 @@ test("POST /day: README ornegi, ucler sabit, gidis-donus kopru tek ucret", async
   assert.equal(d.totals.totalTRY, d.totals.fuelTRY + d.totals.tollTRY);
   assert.equal(d.totals.doorToDoorMin, Math.round((d.totals.drivingMin + d.totals.dwellMin) * 10) / 10);
   assert.ok(d.modes.car && d.modes.transit);
+  // anahtarsiz: model'e zarif dusus + harita icin cozulmus koordinatlar
+  assert.equal(d.traffic.source, "model");
+  assert.equal(d.stops.length, 5);
+  assert.ok(Number.isFinite(d.stops[0].lat));
 });
 
 test("POST /day deadline: varis arriveBy'i gecmez", async () => {

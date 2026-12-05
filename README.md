@@ -98,6 +98,7 @@ flowchart LR
   S --> B["bridges.mjs<br/>crossing choice: time × VOT + toll"]
   S --> T["transit.mjs<br/>Marmaray · M2 · M4 · ferry,<br/>İstanbulkart fare ladder"]
   B --> C["cost.mjs<br/>directional tolls, fuel, parking"]
+  S --> R["tomtom.mjs<br/>live traffic ETA + road geometry<br/>(chosen plan only)"]
   B -.->|provider seam| X["congestion.mjs<br/>community signals (no-op by default)"]
   X -.-> P["platform/schema.prisma<br/>moderated community layer (designed)"]
 ```
@@ -106,6 +107,7 @@ flowchart LR
 - **Day planner** (`server.mjs`): first and last stop fixed, middle stops searched exhaustively (Heap's algorithm, up to 8) or by nearest-neighbour beyond that; departures scanned in 5-minute steps.
 - **Crossings** (`bridges.mjs`): four crossings scored by time × value of time (default ₺5/min) + directional toll. A `congestion` provider can inflate a single crossing, so a reported jam on one bridge reroutes the plan.
 - **Transit** (`transit.mjs`): a curated, hand-entered subset of Marmaray, M2, M4 and ferry routes with headways, first/last departures and Feb 2026 fares. Infeasible pairs are reported, never guessed.
+- **Live traffic** (`tomtom.mjs`): the scan and ordering stay local, so they cost no API calls. Only the chosen plan goes to the TomTom Routing API, with each leg's chosen crossing passed as a `circle` waypoint so the route really goes over that bridge or through the tunnel. Legs without a dwell between them share one request; a stop with a dwell starts a new one, because the next leg departs later. TomTom's per-leg times and distances replace the model's, the map draws the returned road geometry, and responses are cached for 10 minutes. With no key, or if the call fails or times out (4 s), the plan falls back to the model and says so in `traffic`.
 - **Community layer** (`platform/`): a separate Fastify + Prisma + Supabase design with role-based moderation and a `CongestionSignal` table that feeds the provider seam above. Schema only; not deployed.
 
 ---
@@ -117,10 +119,10 @@ git clone https://github.com/denizcakiroglu322/sefer.git
 cd sefer
 node server.mjs   # -> "sefer api :3000", UI at http://localhost:3000
 node demo.mjs     # engine only, no HTTP, no network
-npm test          # 33 tests, node:test, no dependencies
+npm test          # 45 tests, node:test, no dependencies
 ```
 
-Node 18+ (developed on 22). `PORT` is read from the environment.
+Node 18+ (developed on 22). `PORT` is read from the environment. Set `TOMTOM_API_KEY` to use live traffic (free tier: 20,000 routing requests a month); without it everything runs on the local model.
 
 ---
 
@@ -131,6 +133,7 @@ Node 18+ (developed on 22). `PORT` is read from the environment.
 - **engine**: distance, traffic peaks and wrap-around, departure scan, deadline edge (5 minutes later must miss), 2-opt ordering
 - **crossings & cost**: one-way vs. two-way tolls, round trip = one toll, crossing ranking, a jam on the winning bridge changes the winner
 - **transit**: peak windows, İstanbulkart transfer ladder, no invented routes, last-departure cut-off
+- **TomTom**: URL building (circle waypoints, future `departAt` in +03:00), request splitting at dwells, response parsing, cache, key never leaking into errors, and fallback, all with a fake `fetch` and no network
 - **API**: boots the real server and checks `/day` invariants (fixed ends, A2E + E2A pair, totals add up, deadline respected)
 
 CI runs the suite and the demo on Node 20 and 22 for every push and pull request.
@@ -139,8 +142,7 @@ CI runs the suite and the demo on Node 20 and 22 for every push and pull request
 
 ## Current limitations & roadmap
 
-- **Traffic is modeled, not measured.** The curve is synthetic. Next step: call a traffic-aware routing provider (TomTom is the current pick) only for the _chosen_ plan, use its ETAs per leg, and calibrate `CONFIG.traffic` from the difference. A first comparison with TomTom's public 2025 Istanbul figures suggests the model's evening peak is too steep.
-- **The crossing affects toll, not drive time.** Leg duration does not yet route _through_ the chosen bridge. Passing the bridge as a waypoint to the provider closes this.
-- **The map draws straight lines.** No road geometry until a provider is wired in.
+- **Traffic is measured only for the chosen plan.** The departure scan and stop ordering still use the synthetic curve; TomTom corrects the final plan. Next step: calibrate `CONFIG.traffic` from the model-vs-TomTom difference (`modelMin` vs `durationMin` per leg). A first comparison with TomTom's public 2025 Istanbul figures suggests the model's evening peak is too steep.
+- **Crossing choice is still model-based.** TomTom is told which bridge to use; it does not pick one.
 - **Transit is a curated subset.** Swappable for İBB GTFS data with the same interface.
 - **No persistence on the live demo.** Saved tours live in `tours.json`, which resets on the free tier.

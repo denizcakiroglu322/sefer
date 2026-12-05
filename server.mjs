@@ -23,7 +23,8 @@ import { dirname, join } from "node:path";
 
 import { geocode } from "./geo.mjs";
 import { scanDeparture, latestDeparture, optimizeSequence, travelMinutes, fmt } from "./engine.mjs";
-import { chooseCrossing } from "./bridges.mjs";
+import { chooseCrossing, CROSSINGS } from "./bridges.mjs";
+import { applyTraffic, tomtomEnabled } from "./tomtom.mjs";
 import { tripCost, tollFor, fuelCost, PARKING_TRY_PER_STOP } from "./cost.mjs";
 import { getWeather } from "./weather.mjs";
 import { transitLeg, applyFareLadder } from "./transit.mjs";
@@ -32,6 +33,7 @@ import { noCongestion } from "./congestion.mjs";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const TOURS_FILE = join(__dirname, "tours.json");
 const PORT = process.env.PORT || 3000;
+const CROSSINGS_BY_ID = Object.fromEntries(CROSSINGS.map((c) => [c.id, c]));
 
 // ---- yardimcilar -------------------------------------------------
 const toMinute = (v) => {
@@ -221,7 +223,7 @@ ornek: curl -s localhost:${PORT}/scan -H 'content-type: application/json' \\
 
 // ---- yonlendirme -------------------------------------------------
 const routes = {
-  "GET /health": async () => ({ ok: true, service: "sefer", port: PORT }),
+  "GET /health": async () => ({ ok: true, service: "sefer", port: PORT, traffic: tomtomEnabled() ? "tomtom" : "model" }),
   "GET /help": async () => HELP,
 
   "POST /geocode": async (body) => {
@@ -305,11 +307,16 @@ const routes = {
     }
 
     // Nihai plan icin transit-li yeniden simule et (tarama hizli kalsin diye yalniz burada).
-    const finalSim = simulateDay(orderedPts, best.depart, dwellOf, rainBoost, true);
+    const modelSim = simulateDay(orderedPts, best.depart, dwellOf, rainBoost, true);
 
-    // savedByOrdering: ayni kalkista girdi sirasi vs optimize sira (surus dk farki)
+    // Hibrit: secilen plan icin TomTom trafik ETA'si + yol geometrisi (anahtar yoksa/hata -> model).
+    const { sim: finalSim, traffic } = await applyTraffic(orderedPts, modelSim, best.depart, dwellOf, CROSSINGS_BY_ID);
+    if (mode === "deadline" && traffic.source === "tomtom" && finalSim.arrivalMin > arriveBy)
+      traffic.warning = `Canli trafikle varis ${fmt.hhmm(finalSim.arrivalMin)} — ${fmt.hhmm(arriveBy)} deadline'ini asiyor; daha erken cik.`;
+
+    // savedByOrdering: ayni kalkista girdi sirasi vs optimize sira (surus dk farki, ikisi de model)
     const baseSim = simulateDay(pts, best.depart, dwellOf, rainBoost);
-    const savedByOrdering = fmt.round1(baseSim.drivingMin - finalSim.drivingMin);
+    const savedByOrdering = fmt.round1(baseSim.drivingMin - modelSim.drivingMin);
 
     // 5) ARAÇ maliyeti: yakit (toplam mesafe) + yon-duyarli toll. (Ust-seviye totals DEGISMEZ.)
     const fuelTRY = fuelCost(finalSim.totalKm);
@@ -363,6 +370,7 @@ const routes = {
     const out = {
       mode,
       order: orderedPts.map((p) => p.name),
+      stops: orderedPts.map((p) => ({ name: p.name, lat: p.lat, lng: p.lng })),
       recommendedDeparture: fmt.hhmm(best.depart),
       arrival: fmt.hhmm(finalSim.arrivalMin),
       savedByOrdering,
@@ -377,6 +385,7 @@ const routes = {
         totalTRY: fuelTRY + tollTRY
       },
       modes,
+      traffic,
       weather: wx
     };
     if (transitDeadline) out.transitDeadline = transitDeadline;
