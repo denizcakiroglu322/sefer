@@ -40,6 +40,7 @@
   .muted{color:var(--muted);}.faint{color:var(--faint);}
   #banner{background:#FFF7ED;border:1px solid #FED7AA;color:#9A3412;border-radius:11px;padding:10px 13px;font-size:13px;margin-bottom:12px;display:none;}
   #map{height:320px;background:#E8E6DF;}
+  #map .leaflet-tile-pane{filter:grayscale(.7) brightness(1.04) contrast(.9);}
   .leaflet-container{font-family:'Inter',sans-serif;}
   .pin{width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-family:'JetBrains Mono',monospace;font-weight:600;font-size:13px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 5px rgba(20,24,20,.35);}
   .bridge{background:var(--cross);color:#fff;font-family:'JetBrains Mono',monospace;font-weight:600;font-size:10px;line-height:1;padding:3px 5px;border-radius:6px;border:1.5px solid #fff;text-align:center;white-space:nowrap;}
@@ -119,7 +120,8 @@ const r0 = (n) => Math.round(n);
 function initMap(){
   try{
     map = L.map("map", { scrollWheelZoom: false }).setView([41.04, 29.02], 11);
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", { maxZoom: 19, subdomains: "abcd", attribution: '© OpenStreetMap · © CARTO' }).addTo(map);
+    // CARTO basemaps now require an API key (tiles render "API KEY REQUIRED"); OSM standard tiles need no key.
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
     mapLayer = L.layerGroup().addTo(map);
   }catch(e){ const el = $("mapcard"); if(el) el.style.display = "none"; }
 }
