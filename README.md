@@ -38,6 +38,9 @@
                  │          through the chosen crossing; falls back to simulated on error
                  ▼
              JSON: order, departure, legs with ETA/crossing/why, totals, car vs transit, trafficSource
+
+ Map (web UI):  POST /geometry ─► OSRM road route per leg, forced over the chosen bridge/tunnel
+                GET /traffic-tiles/… ─► TomTom live flow tiles via the server (key never sent to the browser)
 ```
 
 The search evaluates thousands of candidate legs, so it always runs on the fast, deterministic **simulated profile**: a base level plus morning (08:30) and evening (18:00) peaks. In it, Kadıköy → Maslak takes 24 min at noon and 53 min at 18:00. When `TOMTOM_API_KEY` is set, only the chosen plan's legs are re-measured with live traffic. Every response says which source produced its times (`trafficSource`: `simulated`, `tomtom` or `mixed`).
@@ -94,13 +97,14 @@ Add `"mode": "deadline", "arriveBy": "17:30"` for the latest departure that stil
 { "error": { "code": "invalid_request", "message": "Add at least 2 stops (start and destination)", "field": "stops" } }
 ```
 
-Other endpoints: `GET /health`, `GET /places`, `POST /plan` (single trip), `POST /scan`, `POST /deadline`, `POST /optimize`, `POST /geocode`, `GET|POST /tours`. `GET /help` lists them.
+Other endpoints: `GET /health`, `GET /places`, `POST /plan` (single trip), `POST /scan`, `POST /deadline`, `POST /optimize`, `POST /geocode`, `POST /geometry` (road shapes for the map), `GET /traffic-tiles/{z}/{x}/{y}.png` (TomTom key only), `GET|POST /tours`. `GET /help` lists them.
 
 ## Limitations
 
 - **Traffic is simulated by default.** The curve is hand-tuned to a typical weekday shape, not fitted to measured data. With a TomTom key, only the final legs use live data. The departure and order are still chosen on the simulated profile.
 - **Leg times ignore the chosen bridge's detour.** The simulated leg time is a straight line times a detour factor. The crossing changes the toll, not that time: the crossing comparison uses each crossing's own approach-and-exit estimate. TomTom legs are routed through the chosen crossing.
-- **District-level geocoding.** 21 built-in places; other names go to OpenStreetMap Nominatim. The map draws straight segments, not road geometry.
+- **District-level geocoding.** 21 built-in places; other names go to OpenStreetMap Nominatim.
+- **The map's road shapes come from OSRM, not from the planner.** OSRM draws the street route through the chosen crossing; the planner's times and distances are still its own estimate (or TomTom's). The public OSRM server has no uptime guarantee; when it is down the map falls back to straight lines and says so. The live traffic layer appears only when the server has a TomTom key.
 - **No live incidents or roadworks**, no day-of-week effect, and rain uses *current* weather (Open-Meteo), not the forecast for your departure.
 - **Sample prices.** Tolls, fuel (₺62/L, 8 L/100 km) and parking (₺50 per stop) are configurable constants in [`cost.mjs`](cost.mjs). Transit covers four lines with approximate headways.
 - **Saved tours** live in a local JSON file, which the free host resets on restart.
