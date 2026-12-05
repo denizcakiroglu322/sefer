@@ -33,7 +33,7 @@ test("applyFareLadder: siralama girdi sirasindan bagimsiz", () => {
 test("transitLeg: Besiktas -> Kadikoy vapur", () => {
   const r = transitLeg(P("besiktas"), P("kadikoy"), 15 * 60);
   assert.equal(r.feasible, true);
-  assert.match(r.summary, /Vapur/);
+  assert.match(r.summary, /Ferry/); // user-facing text is English since ac278dc
 });
 
 test("transitLeg: Kadikoy -> Maslak aktarmali ve iki binisli", () => {

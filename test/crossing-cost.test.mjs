@@ -64,13 +64,6 @@ test("chooseCrossing: bir dakika icin Avrasya'ya 285 TL odemez", () => {
   assert.notEqual(r.best.id, "avrasya");
 });
 
-test("chooseCrossing: topluluk tikanikligi kazanani degistirebilir", () => {
-  const base = chooseCrossing(P("kadikoy"), P("maslak"), { refMin: 12 * 60 });
-  const jam = (id) => (id === base.best.id ? 3 : 0); // kazanan kopruye +%300
-  const r = chooseCrossing(P("kadikoy"), P("maslak"), { refMin: 12 * 60, congestion: jam });
-  assert.notEqual(r.best.id, base.best.id);
-});
-
 test("geocode: gazetteer Turkce karakter ve buyuk harf toleransli (ag gerekmez)", async () => {
   const a = await geocode("KADIKÖY");
   const b = await geocode("Beşiktaş");

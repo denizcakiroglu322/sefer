@@ -27,7 +27,7 @@ export const GAZETTEER = {
   "silivri":          { name: "Silivri",               lat: 41.0731, lng: 28.2466, side: "EU" }
 };
 
-const norm = (s) =>
+export const normalizeName = (s) =>
   String(s || "")
     .toLocaleLowerCase("tr-TR")
     .replace(/i̇/g, "i")
@@ -36,7 +36,7 @@ const norm = (s) =>
     .replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 
 function gazetteerLookup(q) {
-  const key = norm(q);
+  const key = normalizeName(q);
   if (!key) return null;
   if (GAZETTEER[key]) return { ...GAZETTEER[key], source: "gazetteer" };
   // gevsek eslesme: anahtar sorguda geciyorsa
@@ -46,17 +46,20 @@ function gazetteerLookup(q) {
   return null;
 }
 
+// UI icin: otomatik tamamlama listesi (isim + yaka).
+export const PLACES = Object.values(GAZETTEER).map(({ name, side }) => ({ name, side }));
+
 // Bogazici boylam esigi ~29.03; gazetteer 'side' alani onceliklidir, bu yedek.
 export function sideOf(point) {
   if (point && point.side) return point.side;
   return point && point.lng >= 29.03 ? "ASIA" : "EU";
 }
 
-async function nominatim(q) {
+async function nominatim(q, fetchImpl) {
   const url =
     "https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tr&q=" +
     encodeURIComponent(q + ", Istanbul");
-  const res = await fetch(url, {
+  const res = await fetchImpl(url, {
     headers: { "User-Agent": "sefer-prototype/0.2 (dev)" },
     signal: AbortSignal.timeout(3000)   // yavas/erisilemez Nominatim asmasin -> catch -> geocode_failed
   });
@@ -70,14 +73,14 @@ async function nominatim(q) {
 }
 
 // Cozumleme: once gazetteer, sonra Nominatim. Internet yoksa zarif dusus.
-export async function geocode(q) {
+export async function geocode(q, { fetchImpl = globalThis.fetch } = {}) {
   const hit = gazetteerLookup(q);
   if (hit) return hit;
   try {
-    const live = await nominatim(q);
+    const live = await nominatim(q, fetchImpl);
     if (live) return live;
-    return { error: "not_found", q, note: "Gazetteer ve Nominatim'de bulunamadi." };
+    return { error: "not_found", q, note: "Not found in the built-in list or Nominatim." };
   } catch (e) {
-    return { error: "geocode_failed", q, note: "Nominatim'e ulasilamadi (cevrimdisi olabilir): " + e.message };
+    return { error: "geocode_failed", q, note: "Nominatim unreachable: " + e.message };
   }
 }

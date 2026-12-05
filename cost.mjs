@@ -49,6 +49,6 @@ export function tripCost({ km, crossingId = null, direction = null, fuel = FUEL 
       crossingId,
       direction
     },
-    note: "Toll/yakit degerleri ornektir — gercek tarifeyle guncelle."
+    note: "Toll and fuel prices are sample values; update them to current tariffs."
   };
 }

@@ -1,31 +1,18 @@
-// HTTP API uctan uca: sunucuyu ayri surecte baslatir, gercek istek atar.
-// Hava servisi ag yoksa zarif duser; bu yuzden sayilara degil degismezlere bakilir.
+// HTTP API end to end on the real server, offline (shared helpers: no weather, geocoder or
+// TomTom calls). Originally spawned server.mjs, which reached Open-Meteo from the child process.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { startServer } from "./helpers.mjs";
 
-const PORT = 3900 + Math.floor(Math.random() * 90);
-const BASE = `http://127.0.0.1:${PORT}`;
-let proc;
-
-before(async () => {
-  const server = fileURLToPath(new URL("../server.mjs", import.meta.url));
-  proc = spawn(process.execPath, [server], { env: { ...process.env, PORT: String(PORT) }, stdio: ["ignore", "pipe", "pipe"] });
-  await new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error("sunucu baslamadi")), 5000);
-    proc.stdout.on("data", (d) => { if (String(d).includes("sefer api")) { clearTimeout(t); resolve(); } });
-    proc.on("exit", (c) => reject(new Error("sunucu cikti: " + c)));
-  });
-});
-
-after(() => proc?.kill());
+let srv;
+before(async () => { srv = await startServer(); });
+after(() => srv?.close());
 
 const post = (path, body) =>
-  fetch(BASE + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  fetch(srv.base + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 test("GET /health", async () => {
-  const r = await fetch(BASE + "/health");
+  const r = await fetch(srv.base + "/health");
   assert.equal(r.status, 200);
   assert.equal((await r.json()).ok, true);
 });

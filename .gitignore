@@ -1,10 +1,10 @@
-# bagimlilik / uretilenler (proje sifir-bagimlilik; yine de guvenli)
 node_modules/
-
-# yerel / oturum artiklari
 .claude/
 *.bak
 .DS_Store
 
-# calisma zamani durumu — deploy'da kalici degil, commit'leme
+# local secrets
+.env
+
+# runtime state (not persistent on deploy)
 tours.json
