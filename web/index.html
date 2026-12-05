@@ -113,8 +113,18 @@
 
   .mapwrap { padding: 0; overflow: hidden; }
   #map { height: 340px; background: #e8e6df; }
-  #map .leaflet-tile-pane { filter: saturate(.55) brightness(1.04); }
+  #map .basemap { filter: saturate(.55) brightness(1.04); }
   .maplegend { font-size: 12px; color: var(--faint); padding: 8px 14px; border-top: 1px solid var(--line); }
+  .maplegend .row { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+  .maplegend .row + .row { margin-top: 5px; }
+  .lg { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .lg i { display: inline-block; width: 22px; height: 5px; border-radius: 3px; }
+  .lg .pin { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.2); }
+  .lg .flow { width: 9px; height: 9px; border-radius: 2px; }
+  .maptoggle { position: absolute; z-index: 500; top: 10px; right: 10px; background: #fff; border-radius: 8px; padding: 6px 10px; font-size: 12.5px; box-shadow: 0 1px 5px rgba(0,0,0,.25); display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .maptoggle input { margin: 0; }
+  .maptoggle[hidden] { display: none; }
+  .mapbox { position: relative; }
   .mpin { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; font: 600 13px var(--mono); display: grid; place-items: center; border: 2px solid #fff; box-shadow: 0 1px 5px rgba(0,0,0,.35); }
   .mcross { background: var(--cross); color: #fff; font: 600 10px var(--mono); padding: 3px 5px; border-radius: 6px; border: 1.5px solid #fff; white-space: nowrap; }
   footer { font-size: 12.5px; color: var(--faint); padding: 0 2px 24px; }
@@ -166,8 +176,11 @@
   </div>
 
   <div class="card mapwrap" id="mapcard">
-    <div id="map" role="img" aria-label="Map of the planned route"></div>
-    <div class="maplegend">Numbered pins: visit order · <span style="color:var(--cross)">orange dashes</span>: Bosphorus crossing · lines are straight segments, not road geometry.</div>
+    <div class="mapbox">
+      <div id="map" role="img" aria-label="Map of the planned route"></div>
+      <label class="maptoggle" id="trafficToggle" hidden><input type="checkbox" id="trafficOn" checked> Live traffic</label>
+    </div>
+    <div class="maplegend" id="maplegend"></div>
   </div>
 </div>
 
@@ -189,6 +202,7 @@ const COLD_START_AFTER_MS = 2500;
 
 // ---------- server warm-up (free tier sleeps when idle) ----------
 let serverReady = false;
+let health = null;
 async function warmUp() {
   const t0 = performance.now();
   const slow = setTimeout(() => setServer("wait", "Waking the free-tier server (can take ~30–50 s the first time)…"), COLD_START_AFTER_MS);
@@ -196,6 +210,9 @@ async function warmUp() {
     const r = await fetch("/health", { cache: "no-store" });
     const j = await r.json();
     serverReady = true;
+    health = j;
+    if (j.liveTrafficLayer) enableTrafficLayer();
+    renderLegend();
     const traffic = j.traffic === "tomtom" ? "live TomTom traffic" : "simulated traffic";
     setServer("ok", `Server ready · ${traffic} · ${Math.round(performance.now() - t0)} ms`);
     loadPlaces();
@@ -460,40 +477,101 @@ function render(d, req) {
 }
 
 // ---------- map ----------
-let map = null, layer = null;
+// Pins and straight lines appear at once; road shapes from POST /geometry replace the lines
+// when they arrive. The live traffic layer exists only when the server has a TomTom key.
+let map = null, layer = null, trafficLayer = null, routeState = "none";
+const LEG = "#0b8a5f", CROSS = "#c4511f";
 function initMap() {
   if (!window.L) { $("mapcard").style.display = "none"; return; }
   map = L.map("map", { scrollWheelZoom: false }).setView([41.04, 29.02], 11);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, className: "basemap", attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
   layer = L.layerGroup().addTo(map);
+  renderLegend();
 }
-function drawMap(d) {
+function enableTrafficLayer() {
+  if (!map || trafficLayer) return;
+  trafficLayer = L.tileLayer("/traffic-tiles/{z}/{x}/{y}.png", { minZoom: 9, maxZoom: 18, opacity: .85, zIndex: 5, attribution: "Traffic © TomTom" }).addTo(map);
+  $("trafficToggle").hidden = false;
+  $("trafficOn").onchange = (e) => { e.target.checked ? trafficLayer.addTo(map) : trafficLayer.remove(); renderLegend(); };
+}
+function renderLegend() {
+  const live = trafficLayer && map?.hasLayer(trafficLayer);
+  const route = { none: "", loading: " · loading road routes…", road: "", straight: " · road routes unavailable, showing straight lines" }[routeState];
+  $("maplegend").innerHTML = `
+    <div class="row">
+      <span class="lg"><span class="pin"></span>Stop, in visit order</span>
+      <span class="lg"><i style="background:${LEG}"></i>Drive</span>
+      <span class="lg"><i style="background:${CROSS}"></i>Drive over a Bosphorus crossing</span>
+      <span class="lg"><span class="mcross" style="font-size:9px;padding:1px 4px">15T</span>Crossing used</span>
+    </div>
+    <div class="row">${live
+      ? `<span class="lg">Live traffic (TomTom):</span>
+         <span class="lg"><span class="flow" style="background:#2fb24a"></span>free</span>
+         <span class="lg"><span class="flow" style="background:#f6c343"></span>slow</span>
+         <span class="lg"><span class="flow" style="background:#e8432b"></span>queuing</span>
+         <span class="lg"><span class="flow" style="background:#8d1d17"></span>stopped</span>`
+      : health && !health.liveTrafficLayer
+        ? `<span>Live traffic layer is off: the server has no TomTom key, so times use the simulated profile.</span>`
+        : trafficLayer ? `<span>Live traffic layer hidden.</span>` : ""}
+    </div>
+    <div class="row"><span>Road shapes: OSRM on OpenStreetMap data${route}</span></div>`;
+}
+function legTip(leg, i, km) {
+  const cross = leg.crossing ? ` · ${esc(leg.crossing.name)} (${DIR[leg.crossing.direction] || ""}), toll ${lira(leg.tollTRY)}` : "";
+  return `<b>Leg ${i + 1}</b>: ${esc(leg.from)} → ${esc(leg.to)}<br>${leg.depart}–${leg.arrive} · ${duration(leg.durationMin)}${km ? ` · ${km} km by road` : ""}${cross}`;
+}
+function drawRoute(latlngs, leg, i, km, dashed) {
+  const color = leg.crossing ? CROSS : LEG;
+  L.polyline(latlngs, { color: "#fff", weight: 8, opacity: dashed ? 0 : .9 }).addTo(layer);
+  L.polyline(latlngs, { color, weight: dashed ? 3 : 5, opacity: dashed ? .55 : .95, dashArray: dashed ? "4 7" : null })
+    .addTo(layer).bindTooltip(legTip(leg, i, km), { sticky: true });
+}
+let drawSeq = 0;
+async function drawMap(d) {
   if (!map) return;
-  layer.clearLayers();
+  const seq = ++drawSeq;
   const pts = d.points || [];
-  const bounds = [];
-  pts.forEach((p, i) => {
-    const ll = [p.lat, p.lng];
-    bounds.push(ll);
-    // A round trip puts the last pin on the first; offset its label so both stay readable.
-    const same = i > 0 && p.lat === pts[0].lat && p.lng === pts[0].lng;
-    L.marker(ll, { icon: L.divIcon({ className: "", html: `<div class="mpin">${same ? "1" : i + 1}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] }) })
-      .addTo(layer).bindTooltip(`${i + 1}. ${esc(p.name)}`, { direction: "top", offset: [0, -12] });
-  });
-  (d.legs || []).forEach((leg, i) => {
-    const a = pts[i], b = pts[i + 1];
-    if (!a || !b) return;
-    if (leg.crossing?.location) {
-      const via = [leg.crossing.location.lat, leg.crossing.location.lng];
-      L.polyline([[a.lat, a.lng], via, [b.lat, b.lng]], { color: "#c4511f", weight: 3, dashArray: "7 6", opacity: .9 }).addTo(layer);
-      L.marker(via, { icon: L.divIcon({ className: "", html: `<div class="mcross">${SHORT[leg.crossing.id] || "⇄"}</div>`, iconSize: [30, 18], iconAnchor: [15, 9] }) })
+  const legs = (d.legs || []).map((leg, i) => ({ leg, a: pts[i], b: pts[i + 1] })).filter((x) => x.a && x.b);
+  const paint = (shapes) => {
+    layer.clearLayers();
+    const bounds = [];
+    legs.forEach(({ leg, a, b }, i) => {
+      const via = leg.crossing?.location ? [leg.crossing.location.lat, leg.crossing.location.lng] : null;
+      const shape = shapes?.[i];
+      if (shape?.ok) { drawRoute(shape.coordinates, leg, i, shape.roadKm, false); bounds.push(...shape.coordinates); }
+      else { const line = [[a.lat, a.lng], ...(via ? [via] : []), [b.lat, b.lng]]; drawRoute(line, leg, i, null, true); bounds.push(...line); }
+      if (via) L.marker(via, { icon: L.divIcon({ className: "", html: `<div class="mcross">${SHORT[leg.crossing.id] || "⇄"}</div>`, iconSize: [30, 18], iconAnchor: [15, 9] }) })
         .addTo(layer).bindTooltip(`${esc(leg.crossing.name)} · ${DIR[leg.crossing.direction] || ""} · ${lira(leg.tollTRY)}`, { direction: "top" });
-      bounds.push(via);
-    } else {
-      L.polyline([[a.lat, a.lng], [b.lat, b.lng]], { color: "#0b8a5f", weight: 3, opacity: .85 }).addTo(layer);
-    }
-  });
+    });
+    pts.forEach((p, i) => {
+      // A round trip puts the last pin on the first; keep the first pin's number on top.
+      const same = i > 0 && p.lat === pts[0].lat && p.lng === pts[0].lng;
+      if (same) return;
+      const ll = [p.lat, p.lng];
+      bounds.push(ll);
+      L.marker(ll, { zIndexOffset: 1000, icon: L.divIcon({ className: "", html: `<div class="mpin">${i + 1}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] }) })
+        .addTo(layer).bindTooltip(`${i + 1}. ${esc(p.name)}${i === 0 && pts.length > 1 && pts.at(-1).lat === p.lat && pts.at(-1).lng === p.lng ? " (start and end)" : ""}`, { direction: "top", offset: [0, -12] });
+    });
+    return bounds;
+  };
+  routeState = "loading"; renderLegend();
+  const bounds = paint(null);
   if (bounds.length) map.fitBounds(bounds, { padding: [36, 36], maxZoom: 13 });
+  try {
+    const r = await fetch("/geometry", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
+      legs: legs.map(({ leg, a, b }) => ({ from: { lat: a.lat, lng: a.lng }, to: { lat: b.lat, lng: b.lng }, crossing: leg.crossing ? { id: leg.crossing.id, direction: leg.crossing.direction } : null }))
+    }) });
+    const j = await r.json();
+    if (seq !== drawSeq) return; // a newer plan is on screen
+    if (!r.ok) throw new Error();
+    const shapes = j.legs;
+    routeState = shapes.every((x) => x.ok) ? "road" : "straight";
+    const all = paint(shapes);
+    if (all.length) map.fitBounds(all, { padding: [36, 36], maxZoom: 14 });
+  } catch {
+    if (seq === drawSeq) routeState = "straight";
+  }
+  renderLegend();
 }
 
 // ---------- start ----------
