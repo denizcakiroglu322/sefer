@@ -6,7 +6,8 @@
   "description": "Istanbul rota motoru: cikis saati taramasi + sira optimizasyonu + kopru/hava/maliyet",
   "scripts": {
     "start": "node server.mjs",
-    "demo": "node demo.mjs"
+    "demo": "node demo.mjs",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=18"
