@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { simulatedCongestionAt, travelMinutes, scanDeparture, latestDeparture, optimizeSequence, haversineKm } from "../engine.mjs";
+import { simulatedCongestionAt, travelMinutes, scanDeparture, latestDeparture, optimizeSequence, haversineKm, fmt } from "../engine.mjs";
 import { GAZETTEER as G } from "../geo.mjs";
 
 const H = (h, m = 0) => h * 60 + m;
@@ -70,4 +70,23 @@ test("optimizeSequence: keeps the start, visits every stop once, never worse tha
   assert.deepEqual([...r.optimized.order].sort(), stops.map((s) => s.name).sort());
   assert.ok(r.optimized.minutes <= r.baseline.minutes);
   assert.deepEqual(r.optimized.order, ["Levent", "Maslak", "Sisli", "Besiktas", "Kartal"]);
+});
+
+// From main (PR #2).
+test("haversineKm: zero for the same point, ~13.4 km Kadikoy -> Maslak, symmetric", () => {
+  assert.equal(haversineKm(G.kadikoy, G.kadikoy), 0);
+  const km = haversineKm(G.kadikoy, G.maslak);
+  assert.ok(km > 12.5 && km < 14.5, `unexpected distance: ${km}`);
+  assert.equal(km, haversineKm(G.maslak, G.kadikoy));
+});
+
+test("optimizeSequence: a single stop returns an error", () => {
+  assert.ok(optimizeSequence([G.levent]).error);
+});
+
+test("fmt.hhmm: wraps around midnight and zero-pads", () => {
+  assert.equal(fmt.hhmm(0), "00:00");
+  assert.equal(fmt.hhmm(9 * 60 + 5), "09:05");
+  assert.equal(fmt.hhmm(1440 + 75), "01:15");
+  assert.equal(fmt.hhmm(-30), "23:30");
 });

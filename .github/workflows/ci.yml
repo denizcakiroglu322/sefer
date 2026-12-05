@@ -13,3 +13,5 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+      # Offline smoke run of the engine (from main's former test.yml).
+      - run: node demo.mjs
