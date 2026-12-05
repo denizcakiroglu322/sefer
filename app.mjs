@@ -11,6 +11,8 @@
 //   POST /deadline         {from, to, arriveBy}      latest departure for a deadline
 //   POST /optimize         {stops, start?, origin?}  stop order at a reference time
 //   POST /geocode          {q}
+//   POST /geometry         {legs:[{from,to,crossing?}]}  road shape for the map (OSRM)
+//   GET  /traffic-tiles/{z}/{x}/{y}.png                 live traffic map tiles (TomTom key only)
 //   GET  /tours | POST /tours {name, stops}         saved tours (local JSON file)
 // Locations: a place name ("Kadikoy") or {lat, lng}. Errors: { error: { code, message, field? } }.
 
@@ -26,6 +28,7 @@ import { tripCost } from "./cost.mjs";
 import { getWeather } from "./weather.mjs";
 import { planDayWithTraffic } from "./day.mjs";
 import { providerFromEnv } from "./traffic.mjs";
+import { osrmGeometry, tomtomTrafficTiles, tileOverIstanbul, ROAD_VIA } from "./geometry.mjs";
 import { ApiError, bad, checkLocation, parseClock, validateDayRequest, dwellByResolvedName, MAX_STOPS, ISTANBUL_BOUNDS } from "./validate.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -103,6 +106,8 @@ POST /scan      {from, to}                                  fastest departure
 POST /deadline  {from, to, arriveBy}                        latest departure
 POST /optimize  {stops}                                     stop order
 POST /geocode   {q}
+POST /geometry  {legs:[{from,to,crossing?}]}                road shape for the map
+GET  /traffic-tiles/{z}/{x}/{y}.png                         live traffic tiles (TomTom key)
 GET  /tours  |  POST /tours {name, stops}
 
 Example:
@@ -112,7 +117,7 @@ curl -s localhost:3000/day -H 'content-type: application/json' \\
 
 // ---- routes ----------------------------------------------------------
 const routes = {
-  "GET /health": async (_, deps) => ({ ok: true, service: "sefer", traffic: deps.traffic.name }),
+  "GET /health": async (_, deps) => ({ ok: true, service: "sefer", traffic: deps.traffic.name, liveTrafficLayer: Boolean(deps.trafficTiles) }),
   "GET /help": async () => HELP,
   "GET /places": async () => ({ places: PLACES }),
 
@@ -139,6 +144,26 @@ const routes = {
     const refMin = body.start != null ? clockOrMinutes(body.start, "start") : 12 * 60;
     const origin = body.origin ? await resolvePoint(body.origin, "origin", deps.geocode) : null;
     return { ...optimizeSequence(stops, { refMin, rainBoost: body.rainBoost ?? 0, start: origin }), trafficSource: SIMULATED };
+  },
+
+  "POST /geometry": async (body, deps) => {
+    const { legs } = body;
+    if (!Array.isArray(legs) || legs.length < 1 || legs.length > MAX_STOPS)
+      throw bad(`"legs" must be an array of 1 to ${MAX_STOPS} legs`, "legs");
+    const clean = legs.map((l, i) => {
+      const f = `legs[${i}]`;
+      if (l === null || typeof l !== "object") throw bad(`${f} must be { from, to, crossing? }`, f);
+      for (const end of ["from", "to"])
+        if (typeof checkLocation(l[end], `${f}.${end}`) === "string") throw bad(`${f}.${end} must be { "lat": .., "lng": .. }`, `${f}.${end}`);
+      let crossing = null;
+      if (l.crossing != null) {
+        if (!ROAD_VIA[l.crossing.id] || !["A2E", "E2A"].includes(l.crossing.direction))
+          throw bad(`${f}.crossing must be { id: ${Object.keys(ROAD_VIA).join("|")}, direction: A2E|E2A }`, `${f}.crossing`);
+        crossing = { id: l.crossing.id, direction: l.crossing.direction };
+      }
+      return { from: { lat: l.from.lat, lng: l.from.lng }, to: { lat: l.to.lat, lng: l.to.lng }, crossing };
+    });
+    return deps.geometry.legs(clean);
   },
 
   "POST /day": async (body, deps) => {
@@ -214,15 +239,24 @@ const routes = {
 };
 
 // External dependencies are injected per server, so tests run offline.
-//   getWeather(lat, lng), geocode(q), traffic (provider from traffic.mjs), log(line)
+//   getWeather(lat, lng), geocode(q), traffic (provider from traffic.mjs),
+//   geometry (road shapes), trafficTiles (live tile proxy or null), log(line)
 export function createServer(overrides = {}) {
-  const deps = { getWeather, geocode, traffic: providerFromEnv(), log: (line) => console.log(line), ...overrides };
+  const deps = {
+    getWeather, geocode,
+    traffic: providerFromEnv(),
+    geometry: osrmGeometry(),
+    trafficTiles: tomtomTrafficTiles({ apiKey: process.env.TOMTOM_API_KEY }),
+    log: (line) => console.log(line),
+    ...overrides
+  };
   return http.createServer((req, res) => {
     const started = process.hrtime.bigint();
     // Access log: method, path (no query string), status, duration. No bodies, IPs or headers.
     res.on("finish", () => {
       const ms = Number(process.hrtime.bigint() - started) / 1e6;
-      const path = (req.url || "").split("?")[0];
+      // Tile coordinates would reveal where the user is looking; log the route only.
+      const path = (req.url || "").split("?")[0].replace(/^\/traffic-tiles\/.*/, "/traffic-tiles/…");
       deps.log(`${new Date().toISOString()} ${req.method} ${path} ${res.statusCode} ${ms.toFixed(1)}ms`);
     });
     handle(req, res, deps);
@@ -243,6 +277,8 @@ async function handle(req, res, deps) {
       return res.end(HELP);
     }
   }
+  const tile = req.method === "GET" && /^\/traffic-tiles\/(\d{1,2})\/(\d{1,6})\/(\d{1,6})\.png$/.exec(url.pathname);
+  if (tile) return serveTile(res, deps, ...tile.slice(1).map(Number));
   const handler = routes[key];
   if (!handler) return send(res, 404, new ApiError(404, "not_found", `No route for ${key}. GET /help lists the endpoints.`).toJSON());
   try {
@@ -260,5 +296,19 @@ async function handle(req, res, deps) {
     }
     deps.log(`error ${key}: ${e && e.stack ? e.stack : e}`);
     send(res, 500, new ApiError(500, "internal_error", "Something went wrong on our side").toJSON());
+  }
+}
+
+async function serveTile(res, deps, z, x, y) {
+  if (!deps.trafficTiles) return send(res, 404, new ApiError(404, "not_configured", "Live traffic tiles need TOMTOM_API_KEY on the server").toJSON());
+  if (!tileOverIstanbul(z, x, y)) return send(res, 400, bad("Only tiles over Istanbul at zoom 9–18 are served", "tile").toJSON());
+  try {
+    const t = await deps.trafficTiles.tile(z, x, y);
+    res.writeHead(200, { "content-type": t.contentType, "cache-control": "public, max-age=120" });
+    res.end(t.body);
+  } catch (e) {
+    // Reason only: the upstream URL carries the key.
+    deps.log(`[traffic-tiles] tomtom unavailable (${e?.name === "TimeoutError" ? "timeout" : String(e?.message || e).slice(0, 80)})`);
+    send(res, 502, new ApiError(502, "upstream_unavailable", "Live traffic tiles are unavailable right now").toJSON());
   }
 }

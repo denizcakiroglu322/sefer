@@ -16,9 +16,15 @@ export const offlineGeocode = (q) => geocode(q, { fetchImpl: async () => { throw
 
 export const offlineWeather = async () => ({ available: false, rainRisk: false, suggestedRainBoost: 0, note: "test: offline" });
 
+// Road geometry stand-in: a straight two-point "road" per leg.
+export const offlineGeometry = { name: "test", legs: async (legs) => ({ source: "test", legs: legs.map((l) => ({ ok: true, coordinates: [[l.from.lat, l.from.lng], [l.to.lat, l.to.lng]], roadKm: 1 })) }) };
+
 export async function startServer(deps = {}) {
-  // Pin the simulated provider so a TOMTOM_API_KEY in the environment can never reach the network.
-  const server = createServer({ getWeather: offlineWeather, geocode: offlineGeocode, traffic: simulatedProvider(), log: () => {}, ...deps });
+  // Pin offline providers so a TOMTOM_API_KEY in the environment can never reach the network.
+  const server = createServer({
+    getWeather: offlineWeather, geocode: offlineGeocode, traffic: simulatedProvider(),
+    geometry: offlineGeometry, trafficTiles: null, log: () => {}, ...deps
+  });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   const request = async (method, path, body) => {
