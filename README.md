@@ -9,8 +9,7 @@
 **Live demo:** https://sefer-h98a.onrender.com (web UI) · [`/health`](https://sefer-h98a.onrender.com/health)
 _Free tier: the first request after a few idle minutes can take ~30 s to wake the instance._
 
-<!-- Demo GIF: record the web UI planning the example day below and save it as docs/demo.gif -->
-<!-- ![Sefer planning a Kadıköy → Maslak → Levent → Beşiktaş day](docs/demo.gif) -->
+![Sefer planning a Kadıköy → Maslak → Levent → Beşiktaş day](docs/demo.gif)
 
 Pure Node.js built-ins. Nothing to install.
 
